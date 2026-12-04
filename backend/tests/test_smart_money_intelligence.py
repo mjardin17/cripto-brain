@@ -38,6 +38,11 @@ from backend.smart_money.providers import (
 from backend.smart_money.replication import partition_candles_chronologically
 from backend.smart_money.scoring import TraderDNAAnalyzer, TraderQualityScorer
 from backend.smart_money.radar_council import _weighted_empirical_win_rate
+from backend.smart_money.decay_learning import (
+    _apply_platt,
+    _calibration_metrics,
+    _platt_parameters,
+)
 
 
 def _make_sec_settings() -> SecuritySettings:
@@ -171,6 +176,28 @@ def test_empirical_probability_weights_backtests_by_trade_count_and_ignores_inva
     )
     assert insufficient_rate is None
     assert insufficient_count == 7
+
+
+def test_probability_calibration_requires_sufficient_resolved_samples():
+    pairs = [(0.8, 1), (0.2, 0)] * 9
+    assert _platt_parameters(pairs) is None
+    assert _apply_platt(0.8, None) == pytest.approx(0.8)
+
+
+def test_probability_calibration_corrects_miscalibration_and_reports_reliability_metrics():
+    # A deliberately inverted prior: high forecasts lose and low forecasts win.
+    pairs = [(0.8, 0)] * 20 + [(0.2, 1)] * 20
+    params = _platt_parameters(pairs)
+    assert params is not None
+    assert _apply_platt(0.8, params) < 0.5
+    assert _apply_platt(0.2, params) > 0.5
+
+    metrics = _calibration_metrics(pairs)
+    assert metrics["sample_count"] == 40
+    assert metrics["brier_score"] > 0.0
+    assert metrics["log_loss"] > 0.0
+    assert metrics["ece"] > 0.0
+    assert sum(row["count"] for row in metrics["reliability_bins"]) == 40
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
@@ -364,6 +391,12 @@ def test_phase5_and_phase6_radar_council_decay_and_test_quarantine():
         assert res_test["analyst_weights_updated"] is False
         assert res_test["analyst_weights"] == weights_after_val
         assert res_test["record"]["brier_score"] is not None
+        eligible_pairs = svc.learning_loop._eligible_calibration_pairs()
+        assert len(eligible_pairs) == 1
+        assert eligible_pairs[0][1] == 1  # the TEST NO outcome is excluded
+        calibration_summary = svc.learning_loop.summarize_learning_accuracy()
+        assert calibration_summary["calibration_metrics"]["sample_count"] == 1
+        assert calibration_summary["calibration_method"] == "identity_insufficient_samples"
 
         # 4. Strategy Decay Detection: simulate severe VALIDATION degradation vs TRAIN baseline
         strat = svc.replicate_strategies()[0]
@@ -444,3 +477,4 @@ def test_smart_money_http_routes_rbac_and_csrf_guards():
         assert rep.status_code == 200
         assert rep.json()["count"] >= 4
         assert rep.json()["live_trading_enabled"] is False
+
