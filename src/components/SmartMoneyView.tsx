@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 23662)
-Total output lines: 1734
-
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
@@ -637,7 +634,605 @@ export function SmartMoneyView({
                             </td>
                             <td className="px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-slate-100">
                               {t.quality_score.toFixed(1)}
-…8662 tokens truncated…               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono">
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-200">
+                              {t.win_rate !== null ? `${(t.win_rate * 100).toFixed(1)}%` : '—'}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-200">
+                              {t.profit_factor !== null ? t.profit_factor.toFixed(2) : '—'}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-300">
+                              {t.max_drawdown_pct !== null ? `${t.max_drawdown_pct.toFixed(1)}%` : '—'}
+                            </td>
+                            <td
+                              className={`px-3 py-2.5 text-right font-mono tabular-nums ${
+                                (t.btc_benchmark_alpha_pct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                              }`}
+                            >
+                              {formatSignedPct(t.btc_benchmark_alpha_pct, 1)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-300">
+                              {t.sample_size}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Trader DNA & Verification Inspector */}
+            <section className="xl:col-span-5 rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+              {!selectedTrader ? (
+                <div className="text-xs text-slate-400">
+                  Select a discovered trader to inspect verified vs. estimated metrics, suspicious flags, and Trader DNA.
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-slate-50 truncate">
+                        {selectedTrader.display_name}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-400 truncate">
+                        {selectedTrader.provider.toUpperCase()} · {selectedTrader.wallet_or_code}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="text-lg font-mono font-semibold tabular-nums text-slate-50">
+                        QS {selectedTrader.quality_score.toFixed(1)}
+                      </div>
+                      <div
+                        className={`text-[11px] font-mono ${
+                          formatQualityTier(selectedTrader.quality_score, selectedTrader.qualified).toneClass
+                        }`}
+                      >
+                        {formatQualityTier(selectedTrader.quality_score, selectedTrader.qualified).label}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Key Trader Telemetry */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                      <div className="text-slate-500">Account Value</div>
+                      <div className="font-mono tabular-nums text-slate-100 mt-0.5">
+                        {formatCompactUsd(selectedTrader.account_value_usd)}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                      <div className="text-slate-500">Total / Realized PnL</div>
+                      <div
+                        className={`font-mono tabular-nums mt-0.5 ${
+                          (selectedTrader.total_pnl_usd ?? selectedTrader.realized_pnl_usd ?? 0) >= 0
+                            ? 'text-emerald-400'
+                            : 'text-rose-400'
+                        }`}
+                      >
+                        {formatCompactUsd(selectedTrader.total_pnl_usd ?? selectedTrader.realized_pnl_usd)}
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                      <div className="text-slate-500">Leverage / Hold</div>
+                      <div className="font-mono tabular-nums text-slate-100 mt-0.5">
+                        {selectedTrader.observed_leverage !== null
+                          ? `${selectedTrader.observed_leverage.toFixed(1)}x`
+                          : '—'}{' '}
+                        ·{' '}
+                        {selectedTrader.avg_holding_hours !== null
+                          ? `${selectedTrader.avg_holding_hours.toFixed(1)}h`
+                          : '—'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Disqualification / Suspicious Flags */}
+                  {selectedTrader.disqualification_reasons.length > 0 ||
+                  selectedTrader.suspicious_flags.length > 0 ? (
+                    <div className="p-3 rounded-lg bg-rose-950/25 border border-rose-900/60 space-y-1.5 text-xs">
+                      <div className="font-semibold text-rose-300 flex items-center gap-1.5">
+                        <AlertTriangle className="w-3.5 h-3.5" />
+                        Audit Warnings &amp; Disqualification Filters
+                      </div>
+                      <ul className="list-disc pl-4 space-y-0.5 text-rose-200/90">
+                        {selectedTrader.disqualification_reasons.map((r, i) => (
+                          <li key={`dq-${i}`}>{r}</li>
+                        ))}
+                        {selectedTrader.suspicious_flags.map((f, i) => (
+                          <li key={`sf-${i}`}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {/* Verified vs Estimated vs Unavailable Field Separation */}
+                  <div className="p-3 rounded-lg bg-[#0B111B] border border-slate-800 space-y-1.5 text-[11px]">
+                    <div className="font-medium text-slate-300">Data Verification Breakdown</div>
+                    <div className="text-emerald-400">
+                      <span className="text-slate-500">Verified: </span>
+                      {selectedTrader.verified_fields.join(', ') || 'None'}
+                    </div>
+                    <div className="text-amber-300">
+                      <span className="text-slate-500">Estimated: </span>
+                      {selectedTrader.estimated_fields.join(', ') || 'None'}
+                    </div>
+                    <div className="text-slate-400">
+                      <span className="text-slate-500">Unavailable: </span>
+                      {selectedTrader.unavailable_fields.join(', ') || 'None'}
+                    </div>
+                  </div>
+
+                  {/* Trader DNA Profile */}
+                  {selectedDna ? (
+                    <div className="space-y-2.5 border-t border-slate-800 pt-3 text-xs">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-semibold text-slate-100">Trader DNA Profile</h3>
+                        <span className="font-mono text-[11px] text-sky-400">
+                          {selectedDna.primary_style}
+                        </span>
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">{selectedDna.operating_explanation}</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                          <div className="text-slate-500">Style Bias</div>
+                          <div className="text-slate-200 mt-0.5">
+                            {formatMomentumLabel(selectedDna.momentum_vs_reversal_score)}
+                          </div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                          <div className="text-slate-500">Position Building</div>
+                          <div className="text-slate-200 mt-0.5">{selectedDna.position_building_style}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                          <div className="text-slate-500">Profit Taking</div>
+                          <div className="text-slate-200 mt-0.5">{selectedDna.profit_taking_style}</div>
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800">
+                          <div className="text-slate-500">Risk Management</div>
+                          <div className="text-slate-200 mt-0.5">{selectedDna.risk_management_profile}</div>
+                        </div>
+                      </div>
+                      <div className="text-[11px] text-slate-400 space-y-1">
+                        <div>
+                          <strong className="text-slate-300">Entry Patterns:</strong>{' '}
+                          {selectedDna.entry_patterns.join(' · ') || '—'}
+                        </div>
+                        <div>
+                          <strong className="text-slate-300">Favorable Regimes:</strong>{' '}
+                          {selectedDna.favorable_regimes.join(' · ') || '—'}
+                        </div>
+                        <div>
+                          <strong className="text-slate-300">Unfavorable Regimes:</strong>{' '}
+                          {selectedDna.unfavorable_regimes.join(' · ') || '—'}
+                        </div>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-amber-950/25 border border-amber-800/50 text-[11px] text-amber-200">
+                        {selectedDna.copy_warning}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Recent Verified Transactions */}
+                  <div className="border-t border-slate-800 pt-3 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-200">Verified Fill / Position History</span>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {detailLoading ? 'Loading...' : `${selectedTxns.length} shown`}
+                      </span>
+                    </div>
+                    {selectedTxns.length === 0 ? (
+                      <div className="text-xs text-slate-500">No individual fills exposed by provider for this account.</div>
+                    ) : (
+                      <div className="max-h-48 overflow-y-auto divide-y divide-slate-800/70 text-[11px] font-mono">
+                        {selectedTxns.slice(0, 12).map((tx) => (
+                          <div key={tx.tx_id} className="py-1.5 flex items-center justify-between gap-2">
+                            <div className="truncate">
+                              <span className="text-slate-100 font-semibold">{tx.asset}</span>{' '}
+                              <span className="text-slate-400">{tx.side}</span>
+                              {tx.is_transfer_suspect ? (
+                                <span className="ml-1.5 text-rose-400">TRANSFER_SUSPECT</span>
+                              ) : null}
+                            </div>
+                            <div className="shrink-0 tabular-nums text-right">
+                              <span className="text-slate-400">{formatCompactUsd(tx.size_usd)}</span>
+                              {tx.realized_pnl_usd !== null ? (
+                                <span
+                                  className={`ml-2 ${
+                                    tx.realized_pnl_usd >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                                  }`}
+                                >
+                                  {formatCompactUsd(tx.realized_pnl_usd)}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+
+          {/* Live Market Contexts (Hyperliquid Perps + DEX Screener Anomalies) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-100">
+                  Hyperliquid Live Perp Contexts (OI, Funding &amp; Volume)
+                </h3>
+                <span className="text-[11px] font-mono text-emerald-400">Live Observation</span>
+              </div>
+              {data.perp_contexts.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  Run Discovery or Opportunity Radar to populate live Hyperliquid perpetual contexts.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono tabular-nums">
+                    <thead className="text-slate-500 border-b border-slate-800">
+                      <tr>
+                        <th className="py-1.5 pr-2">Asset</th>
+                        <th className="py-1.5 px-2 text-right">Mark</th>
+                        <th className="py-1.5 px-2 text-right">24h Vol</th>
+                        <th className="py-1.5 px-2 text-right">Open Interest</th>
+                        <th className="py-1.5 pl-2 text-right">Funding</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {data.perp_contexts.slice(0, 8).map((ctx, idx) => {
+                        const hourlyRate = Number(ctx.funding_rate_hourly ?? NaN);
+                        const fundingPct = Number.isFinite(hourlyRate)
+                          ? hourlyRate * 100
+                          : Number(ctx.funding_rate_pct ?? NaN);
+                        return (
+                          <tr key={String(ctx.asset ?? idx)}>
+                            <td className="py-1.5 pr-2 text-slate-100 font-semibold">{String(ctx.asset ?? '—')}</td>
+                            <td className="py-1.5 px-2 text-right text-slate-200">
+                              {formatPriceAdaptive(Number(ctx.mark_price ?? NaN))}
+                            </td>
+                            <td className="py-1.5 px-2 text-right text-slate-300">
+                              {formatCompactUsd(Number(ctx.volume_24h_usd ?? NaN))}
+                            </td>
+                            <td className="py-1.5 px-2 text-right text-slate-300">
+                              {formatCompactUsd(Number(ctx.open_interest_usd ?? NaN))}
+                            </td>
+                            <td
+                              className={`py-1.5 pl-2 text-right ${
+                                (Number.isFinite(fundingPct) ? fundingPct : 0) >= 0
+                                  ? 'text-emerald-400'
+                                  : 'text-rose-400'
+                              }`}
+                            >
+                              {formatSignedPct(fundingPct, 4)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-xl border border-slate-800 bg-[#111827] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold text-slate-100">
+                  DEX Screener Liquidity &amp; Volume Anomalies
+                </h3>
+                <span className="text-[11px] font-mono text-emerald-400">Live Observation</span>
+              </div>
+              {data.dex_anomalies.length === 0 ? (
+                <div className="text-xs text-slate-500">
+                  Run Discovery to scan DEX Screener token liquidity and buy/sell imbalances.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs font-mono tabular-nums">
+                    <thead className="text-slate-500 border-b border-slate-800">
+                      <tr>
+                        <th className="py-1.5 pr-2">Token / Chain</th>
+                        <th className="py-1.5 px-2 text-right">Liquidity</th>
+                        <th className="py-1.5 px-2 text-right">24h Vol</th>
+                        <th className="py-1.5 px-2 text-right">Vol/Liq</th>
+                        <th className="py-1.5 pl-2 text-right">24h Δ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {data.dex_anomalies.slice(0, 8).map((item, idx) => (
+                        <tr key={String(item.pair_address ?? idx)}>
+                          <td className="py-1.5 pr-2 text-slate-100">
+                            <span className="font-semibold">
+                              {String(item.symbol ?? item.base_symbol ?? '—')}
+                            </span>
+                            <span className="text-slate-500"> · {String(item.chain_id ?? '')}</span>
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-slate-300">
+                            {formatCompactUsd(Number(item.liquidity_usd ?? NaN))}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-slate-300">
+                            {formatCompactUsd(Number(item.volume_24h_usd ?? NaN))}
+                          </td>
+                          <td className="py-1.5 px-2 text-right text-sky-300">
+                            {Number.isFinite(Number(item.vol_to_liq_ratio))
+                              ? `${Number(item.vol_to_liq_ratio).toFixed(2)}x`
+                              : '—'}
+                          </td>
+                          <td
+                            className={`py-1.5 pl-2 text-right ${
+                              Number(item.price_change_24h_pct ?? 0) >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                            }`}
+                          >
+                            {formatSignedPct(Number(item.price_change_24h_pct ?? NaN), 1)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 2: STRATEGY LAB & VIRTUAL COMPETITION */}
+      {subTab === 'lab' ? (
+        <div className="space-y-5">
+          {/* Virtual Trader Competition */}
+          <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Virtual Trader Competition Leaderboard ($100,000 Identical Paper Capital)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Replicated strategies compete against Buy-and-Hold BTC, Buy-and-Hold ETH, Cripto Brain Baseline, and Verified Forecasts under identical fees &amp; slippage. Promotion blocks small sample sizes.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-amber-300">Paper Simulation</span>
+            </div>
+
+            {competitionEntries.length === 0 ? (
+              <div className="p-6 text-xs text-slate-400">
+                No competition runs yet. Click <strong className="text-slate-200">Replicate Strategies</strong> and then{' '}
+                <strong className="text-slate-200">Run Backtests &amp; Competition</strong> above.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0E1522] text-slate-400 border-b border-slate-800">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Competitor</th>
+                      <th className="px-3 py-2.5 font-medium">Split</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Virtual Balance</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Return</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Max DD</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Sharpe</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Trades</th>
+                      <th className="px-4 py-2.5 font-medium">Promotion Gate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {competitionEntries.map((entry) => (
+                      <tr key={entry.entry_id} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2.5">
+                          <div className="font-medium text-slate-100">{entry.label}</div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {entry.competitor_type} · {entry.dataset_snapshot_id}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-slate-300">{entry.dataset_split}</td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-100">
+                          {formatUsd(entry.virtual_balance_usd, 2)}
+                        </td>
+                        <td
+                          className={`px-3 py-2.5 text-right font-mono tabular-nums font-medium ${
+                            entry.return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {formatSignedPct(entry.return_pct, 2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-300">
+                          {entry.max_drawdown_pct.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-200">
+                          {entry.sharpe_ratio.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-300">
+                          {entry.trade_count}
+                        </td>
+                        <td className="px-4 py-2.5 text-[11px]">
+                          {entry.promotion_eligible ? (
+                            <span className="font-mono text-emerald-400">ELIGIBLE FOR PAPER CANDIDATE</span>
+                          ) : (
+                            <span className="text-amber-300">
+                              Blocked: {entry.promotion_blocker ?? 'Insufficient sample / drawdown'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Replicated Strategies */}
+          <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Replicated Rules-Based Strategies (Synthesized from Trader DNA)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Explicit entry, exit, invalidation, sizing, risk limits, and fee/slippage assumptions — never blind wallet mirroring.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-indigo-300">Historical Research</span>
+            </div>
+            {strategies.length === 0 ? (
+              <div className="p-6 text-xs text-slate-400">
+                No replicated strategies yet. Click <strong className="text-slate-200">Replicate Strategies</strong> after discovering qualified traders.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-800/70">
+                {strategies.map((strat) => {
+                  const decay = formatDecaySeverity(strat.decay_status);
+                  return (
+                    <div key={strat.strategy_id} className="p-4 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-semibold text-slate-100">{strat.name}</div>
+                          <div className="text-[11px] font-mono text-slate-400">
+                            {strat.strategy_id} · {strat.archetype} · Asset: {strat.asset} · Fees {strat.fee_bps} bps · Slippage {strat.slippage_bps} bps
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
+                          <span className="text-slate-300">
+                            Confidence {(strat.confidence_weight * 100).toFixed(0)}%
+                          </span>
+                          <span className={decay.toneClass}>{decay.label}</span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-400">{strat.description}</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] font-mono">
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800 text-slate-300">
+                          <span className="text-slate-500">Entry: </span>
+                          {formatRuleSummary(strat.entry_rules)}
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800 text-slate-300">
+                          <span className="text-slate-500">Exit / Invalidation: </span>
+                          {formatRuleSummary(strat.exit_rules)} · {formatRuleSummary(strat.invalidation_rules)}
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800 text-slate-300">
+                          <span className="text-slate-500">Sizing: </span>
+                          {formatRuleSummary(strat.position_sizing)}
+                        </div>
+                        <div className="p-2.5 rounded-lg bg-[#0B111B] border border-slate-800 text-slate-300">
+                          <span className="text-slate-500">Risk Limits: </span>
+                          {formatRuleSummary(strat.risk_limits)}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Out-of-Sample Backtest Matrix */}
+          <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-100">
+                  Causal Out-of-Sample Backtest Ledger (TRAIN / VALIDATION / TEST)
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Strict bar-by-bar evaluation on identical real OHLCV partitions with look-ahead and leakage verification.
+                </p>
+              </div>
+              <span className="text-xs font-mono text-indigo-300">Historical Research</span>
+            </div>
+
+            {backtests.length === 0 ? (
+              <div className="p-6 text-xs text-slate-400">No backtests recorded yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs font-mono tabular-nums">
+                  <thead className="bg-[#0E1522] text-slate-400 border-b border-slate-800 font-sans">
+                    <tr>
+                      <th className="px-4 py-2.5 font-medium">Strategy / Asset</th>
+                      <th className="px-3 py-2.5 font-medium">Split</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Return</th>
+                      <th className="px-3 py-2.5 font-medium text-right">BTC B&amp;H</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Max DD</th>
+                      <th className="px-3 py-2.5 font-medium text-right">PF</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Win Rate</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Trades</th>
+                      <th className="px-3 py-2.5 font-medium text-right">Fees+Slip</th>
+                      <th className="px-4 py-2.5 font-medium">Integrity</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/70">
+                    {backtests.slice(0, 30).map((bt) => (
+                      <tr key={bt.backtest_id} className="hover:bg-slate-800/30">
+                        <td className="px-4 py-2.5 font-sans">
+                          <div className="text-slate-100 font-medium">{bt.strategy_id}</div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {bt.asset} · {bt.timeframe}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-300">{bt.dataset_split}</td>
+                        <td
+                          className={`px-3 py-2.5 text-right ${
+                            bt.total_return_pct >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {formatSignedPct(bt.total_return_pct, 2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-slate-400">
+                          {formatSignedPct(bt.btc_buy_hold_return_pct, 2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-rose-300">
+                          {bt.max_drawdown_pct.toFixed(2)}%
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-slate-200">
+                          {bt.profit_factor.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-slate-200">
+                          {(bt.win_rate * 100).toFixed(1)}%
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-slate-300">{bt.trade_count}</td>
+                        <td className="px-3 py-2.5 text-right text-slate-400">
+                          {formatUsd(bt.fees_paid_usd + bt.slippage_cost_usd, 0)}
+                        </td>
+                        <td className="px-4 py-2.5 text-[11px]">
+                          {bt.lookahead_checked && bt.leakage_checked ? (
+                            <span className="text-emerald-400">CAUSAL OK</span>
+                          ) : (
+                            <span className="text-rose-400">UNVERIFIED</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+      ) : null}
+
+      {/* TAB 3: OPPORTUNITY RADAR & 7-AGENT COUNCIL */}
+      {subTab === 'radar' ? (
+        <div className="space-y-4">
+          {opportunities.length === 0 ? (
+            <div className="rounded-xl border border-slate-800 bg-[#111827] p-6 text-xs text-slate-400 space-y-2">
+              <div>No live Opportunity Radar setups evaluated yet.</div>
+              <div>
+                Click <strong className="text-slate-200">Scan Radar &amp; Council</strong> above to evaluate live BTC, ETH, and SOL anomalies through the 7-Agent Opportunity Council and Deterministic Risk Gate.
+              </div>
+            </div>
+          ) : (
+            opportunities.map((opp) => {
+              const decision = formatCouncilDecision(opp.council_decision);
+              const prov = formatProvenanceMode(opp.provenance);
+              const expanded = expandedOppId === opp.opp_id;
+              const isResolving = resolvingOppId === opp.opp_id;
+
+              return (
+                <article
+                  key={opp.opp_id}
+                  className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-4"
+                >
+                  <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-mono">
                         <span className="text-base font-semibold text-slate-50">{opp.asset}</span>
                         <span
                           className={
@@ -1136,4 +1731,3 @@ export function SmartMoneyView({
     </div>
   );
 }
-
