@@ -60,7 +60,8 @@ def _platt_parameters(pairs: list[tuple[float, int]], min_samples: int = CALIBRA
         d0 = (g0 * h11 - g1 * h01) / det
         d1 = (g1 * h00 - g0 * h01) / det
         intercept -= d0
-        slope = min(5.0, max(-5.0, slope - d1))
+        # Calibration may flatten the ranking but must not reverse it.
+        slope = min(5.0, max(0.05, slope - d1))
         if max(abs(d0), abs(d1)) < 1e-7:
             break
     return slope, intercept

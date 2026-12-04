@@ -185,12 +185,12 @@ def test_probability_calibration_requires_sufficient_resolved_samples():
 
 
 def test_probability_calibration_corrects_miscalibration_and_reports_reliability_metrics():
-    # A deliberately inverted prior: high forecasts lose and low forecasts win.
-    pairs = [(0.8, 0)] * 20 + [(0.2, 1)] * 20
+    # Overconfident estimates with observed rates of 75% and 25%.
+    pairs = [(0.8, 1)] * 15 + [(0.8, 0)] * 5 + [(0.2, 1)] * 5 + [(0.2, 0)] * 15
     params = _platt_parameters(pairs)
     assert params is not None
-    assert _apply_platt(0.8, params) < 0.5
-    assert _apply_platt(0.2, params) > 0.5
+    assert 0.5 < _apply_platt(0.8, params) < 0.8
+    assert 0.2 < _apply_platt(0.2, params) < 0.5
 
     metrics = _calibration_metrics(pairs)
     assert metrics["sample_count"] == 40
