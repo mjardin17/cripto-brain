@@ -11,6 +11,7 @@ import { MemoryArchitectureView } from './components/MemoryArchitectureView';
 import { RiskGateAuditView } from './components/RiskGateAuditView';
 import { ScannerView } from './components/ScannerView';
 import { SidebarNav, type WorkspaceTab } from './components/SidebarNav';
+import { SmartMoneyView } from './components/SmartMoneyView';
 import { SolanaDeskView } from './components/SolanaDeskView';
 import { TopBar } from './components/TopBar';
 import type {
@@ -26,6 +27,7 @@ import type {
   MarketIntelligenceOverview,
   ModelProviderRegistry,
   PaperBlotterResponse,
+  SmartMoneyOverviewResponse,
   SolanaOverviewResponse,
 } from './types/certainty';
 import { canAccessWorkspaceTab, type RiskDryRunFormState } from './utils/formatters';
@@ -74,6 +76,8 @@ export default function App() {
   const [marketIntelLoading, setMarketIntelLoading] = useState(false);
   const [solanaData, setSolanaData] = useState<SolanaOverviewResponse | null>(null);
   const [solanaLoading, setSolanaLoading] = useState(false);
+  const [smartMoneyData, setSmartMoneyData] = useState<SmartMoneyOverviewResponse | null>(null);
+  const [smartMoneyLoading, setSmartMoneyLoading] = useState(false);
 
   const resetWorkspaceState = useCallback(() => {
     setDashboard(null);
@@ -88,6 +92,7 @@ export default function App() {
     setProviderRegistry(null);
     setMarketIntelData(null);
     setSolanaData(null);
+    setSmartMoneyData(null);
     setActiveTab('command');
   }, []);
 
@@ -227,6 +232,18 @@ export default function App() {
     }
   }, []);
 
+  const loadSmartMoney = useCallback(async () => {
+    setSmartMoneyLoading(true);
+    try {
+      const res = await certaintyApi.getSmartMoneyOverview();
+      setSmartMoneyData(res);
+    } catch {
+      // Surfaced via SmartMoneyView loader state
+    } finally {
+      setSmartMoneyLoading(false);
+    }
+  }, []);
+
   const loadAll = useCallback(
     async (probeVenues = true) => {
       try {
@@ -269,6 +286,7 @@ export default function App() {
     void loadIntelligenceCenter();
     void loadMarketIntel();
     void loadSolanaDesk();
+    void loadSmartMoney();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser?.user_id]);
 
@@ -451,6 +469,7 @@ export default function App() {
             void loadIntelligenceCenter();
             void loadMarketIntel();
             void loadSolanaDesk();
+            void loadSmartMoney();
           }}
           onOpenChangePassword={() => {
             setPasswordError(null);
@@ -569,6 +588,17 @@ export default function App() {
                   permissions={authUser.permissions}
                   onRefresh={async () => {
                     await Promise.all([loadMarketIntel(), loadIntelligenceCenter(), loadAll(false)]);
+                  }}
+                />
+              ) : null}
+
+              {activeTab === 'smart_money' ? (
+                <SmartMoneyView
+                  data={smartMoneyData}
+                  loading={smartMoneyLoading}
+                  permissions={authUser.permissions}
+                  onRefresh={async () => {
+                    await Promise.all([loadSmartMoney(), loadIntelligenceCenter(), loadAll(false)]);
                   }}
                 />
               ) : null}

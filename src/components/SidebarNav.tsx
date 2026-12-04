@@ -6,6 +6,7 @@ import {
   Coins,
   KeyRound,
   Layers,
+  Radar,
   ShieldAlert,
   TrendingUp,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { canAccessWorkspaceTab, describeUserRole } from '../utils/formatters';
 export type WorkspaceTab =
   | 'command'
   | 'councils'
+  | 'smart_money'
   | 'scanner'
   | 'cross_venue'
   | 'solana'
@@ -49,6 +51,12 @@ const NAV_ITEMS: Array<{
     label: 'AI Councils & Drivers',
     subtitle: 'Crypto/Stocks councils & WHY/WHEN',
     Icon: TrendingUp,
+  },
+  {
+    id: 'smart_money',
+    label: 'Smart Money Lab',
+    subtitle: 'Wallets, DNA, backtests & radar',
+    Icon: Radar,
   },
   {
     id: 'scanner',

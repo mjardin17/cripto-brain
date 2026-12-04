@@ -2072,5 +2072,306 @@ export interface SolanaPaperMarkResponse {
   closed_positions: SolanaPositionRecord[];
 }
 
+// ---------------------------------------------------------------------------
+// Smart Money Intelligence & Strategy Replication Types
+// ---------------------------------------------------------------------------
+
+export interface SmartMoneyProviderStatus {
+  provider: string;
+  display_name: string;
+  access_tier: 'PUBLIC_READ_ONLY' | 'API_KEY_REQUIRED' | 'SUBSCRIPTION_REQUIRED' | string;
+  status: 'AVAILABLE' | 'API_KEY_REQUIRED' | 'SUBSCRIPTION_REQUIRED' | 'DEGRADED' | 'ERROR' | string;
+  configured: boolean;
+  read_only: boolean;
+  capabilities: string[];
+  restrictions: string;
+  subscription_note: string;
+  env_var_required: string | null;
+  last_checked_at: string;
+}
+
+export interface SmartMoneyTraderRecord {
+  trader_id: string;
+  provider: string;
+  wallet_or_code: string;
+  display_name: string;
+  entity_label: string | null;
+  account_value_usd: number | null;
+  realized_pnl_usd: number | null;
+  unrealized_pnl_usd: number | null;
+  total_pnl_usd: number | null;
+  roi_pct: number | null;
+  win_rate: number | null;
+  profit_factor: number | null;
+  max_drawdown_pct: number | null;
+  return_consistency: number | null;
+  avg_holding_hours: number | null;
+  avg_position_size_usd: number | null;
+  observed_leverage: number | null;
+  trading_frequency_per_week: number | null;
+  sample_size: number;
+  active_days: number;
+  btc_benchmark_alpha_pct: number | null;
+  asset_preferences: Array<{ asset: string; share_pct: number; notional_usd?: number }>;
+  favorable_conditions: string[];
+  quality_score: number;
+  qualified: boolean;
+  disqualification_reasons: string[];
+  suspicious_flags: string[];
+  verified_fields: string[];
+  estimated_fields: string[];
+  unavailable_fields: string[];
+  provenance: string;
+  raw_summary: Record<string, unknown>;
+  fetched_at: string;
+  updated_at: string;
+}
+
+export interface SmartMoneyTransactionRecord {
+  tx_id: string;
+  trader_id: string;
+  provider: string;
+  asset: string;
+  side: string;
+  direction: string;
+  entry_price: number | null;
+  exit_price: number | null;
+  size_usd: number | null;
+  leverage: number | null;
+  realized_pnl_usd: number | null;
+  fee_usd: number | null;
+  holding_hours: number | null;
+  tx_timestamp: string;
+  tx_hash: string | null;
+  is_transfer_suspect: boolean;
+  verified: boolean;
+}
+
+export interface SmartMoneyDnaProfile {
+  trader_id: string;
+  primary_style: string;
+  secondary_styles: string[];
+  entry_patterns: string[];
+  exit_patterns: string[];
+  position_building_style: string;
+  profit_taking_style: string;
+  risk_management_profile: string;
+  momentum_vs_reversal_score: number;
+  favorable_regimes: string[];
+  unfavorable_regimes: string[];
+  operating_explanation: string;
+  copy_warning: string;
+  evidence_sample_size: number;
+  analyzed_at: string;
+}
+
+export interface SmartMoneyStrategyRecord {
+  strategy_id: string;
+  name: string;
+  archetype: string;
+  asset: string;
+  source_trader_ids: string[];
+  entry_rules: Record<string, unknown>;
+  exit_rules: Record<string, unknown>;
+  invalidation_rules: Record<string, unknown>;
+  position_sizing: Record<string, unknown>;
+  risk_limits: Record<string, unknown>;
+  fee_bps: number;
+  slippage_bps: number;
+  status: string;
+  confidence_weight: number;
+  decay_status: string;
+  description: string;
+  provenance: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SmartMoneyBacktestRecord {
+  backtest_id: string;
+  strategy_id: string;
+  dataset_snapshot_id: string;
+  dataset_split: DatasetSplit;
+  asset: string;
+  timeframe: string;
+  window_start: string;
+  window_end: string;
+  starting_capital_usd: number;
+  ending_capital_usd: number;
+  total_return_pct: number;
+  btc_buy_hold_return_pct: number | null;
+  eth_buy_hold_return_pct: number | null;
+  max_drawdown_pct: number;
+  profit_factor: number;
+  win_rate: number;
+  sharpe_ratio: number;
+  trade_count: number;
+  fees_paid_usd: number;
+  slippage_cost_usd: number;
+  lookahead_checked: boolean;
+  leakage_checked: boolean;
+  provenance: string;
+  run_at: string;
+}
+
+export interface SmartMoneyCompetitionEntry {
+  entry_id: string;
+  competition_id: string;
+  competitor_type: string;
+  competitor_id: string;
+  label: string;
+  dataset_snapshot_id: string;
+  dataset_split: DatasetSplit;
+  starting_capital_usd: number;
+  virtual_balance_usd: number;
+  total_pnl_usd: number;
+  return_pct: number;
+  max_drawdown_pct: number;
+  win_rate: number;
+  profit_factor: number;
+  sharpe_ratio: number;
+  trade_count: number;
+  promotion_eligible: boolean;
+  promotion_blocker: string | null;
+  provenance: string;
+  evaluated_at: string;
+}
+
+export interface SmartMoneyCouncilVote {
+  vote_id: string;
+  opp_id: string;
+  agent_role: string;
+  stance: 'SUPPORT' | 'CAUTION' | 'OPPOSE' | string;
+  score: number;
+  confidence: number;
+  historical_accuracy_weight: number;
+  evidence: string[];
+  challenges: Array<{ target: string; challenge: string }>;
+  rationale: string;
+  created_at: string;
+}
+
+export interface SmartMoneyOpportunityRecord {
+  opp_id: string;
+  asset: string;
+  direction: 'LONG' | 'SHORT' | string;
+  entry_zone_low: number;
+  entry_zone_high: number;
+  invalidation_level: number;
+  exit_zones: Array<{ label: string; price: number; rr: number }>;
+  estimated_success_prob: number;
+  prob_method: string;
+  expected_rr: number;
+  confidence_level: string;
+  data_freshness_sec: number;
+  signal_drivers: string[];
+  trader_evidence: string[];
+  counterarguments: string[];
+  council_score: number;
+  council_decision: string;
+  council_disagreements: string[];
+  council_explanation: string;
+  linked_prediction_id: string | null;
+  risk_gate_audit_id: string | null;
+  risk_gate_approved: boolean;
+  dataset_split: DatasetSplit;
+  provenance: string;
+  status: 'OPEN' | 'RESOLVED' | 'VOIDED' | string;
+  outcome_result: string | null;
+  discovered_at: string;
+  resolved_at: string | null;
+  council_votes: SmartMoneyCouncilVote[];
+}
+
+export interface SmartMoneyDecayAlertRecord {
+  alert_id: string;
+  strategy_id: string;
+  strategy_name: string;
+  severity: 'CRITICAL' | 'WARNING' | string;
+  decay_score: number;
+  metrics_delta: Record<string, unknown>;
+  previous_confidence: number;
+  updated_confidence: number;
+  reason: string;
+  detected_at: string;
+}
+
+export interface SmartMoneyLearningRecord {
+  record_id: string;
+  opp_id: string;
+  strategy_id: string | null;
+  linked_prediction_id: string | null;
+  dataset_split: DatasetSplit;
+  quarantined_from_tuning: boolean;
+  forecast_correct: boolean | null;
+  simulated_trade_pnl_pct: number | null;
+  entry_quality: string;
+  exit_quality: string;
+  risk_assessment_accurate: boolean;
+  useful_evidence: string[];
+  analyst_evaluations: Array<{
+    agent_role: string;
+    stance: string;
+    score: number;
+    aligned_with_outcome: boolean | null;
+  }>;
+  brier_score: number | null;
+  notes: string;
+  evaluated_at: string;
+}
+
+export interface SmartMoneyLearningSummary {
+  total_records: number;
+  resolved_count: number;
+  quarantined_test_count: number;
+  accuracy_pct: number | null;
+  mean_brier_score: number | null;
+  avg_simulated_pnl_pct: number | null;
+  analyst_scorecard: Array<{
+    agent_role: string;
+    accuracy_pct: number | null;
+    sample_size: number;
+    current_weight: number;
+  }>;
+  analyst_weights: Record<string, number>;
+}
+
+export interface SmartMoneyOverviewResponse {
+  status: string;
+  live_trading_enabled: boolean;
+  autonomous_execution_enabled: boolean;
+  providers: SmartMoneyProviderStatus[];
+  summary: {
+    total_traders_tracked: number;
+    qualified_traders: number;
+    dna_profiles_count: number;
+    replicated_strategies_count: number;
+    backtests_count: number;
+    competition_entries_count: number;
+    open_opportunities_count: number;
+    active_decay_alerts_count: number;
+  };
+  traders: SmartMoneyTraderRecord[];
+  dna_profiles: SmartMoneyDnaProfile[];
+  recent_transactions: SmartMoneyTransactionRecord[];
+  dex_anomalies: Array<Record<string, unknown>>;
+  perp_contexts: Array<Record<string, unknown>>;
+  strategies: SmartMoneyStrategyRecord[];
+  backtests: SmartMoneyBacktestRecord[];
+  competition_entries: SmartMoneyCompetitionEntry[];
+  opportunities: SmartMoneyOpportunityRecord[];
+  decay_alerts: SmartMoneyDecayAlertRecord[];
+  learning_summary: SmartMoneyLearningSummary;
+  learning_records: SmartMoneyLearningRecord[];
+  generated_at: string;
+}
+
+export interface SmartMoneyTraderDetailResponse {
+  trader: SmartMoneyTraderRecord;
+  dna: SmartMoneyDnaProfile | null;
+  transactions: SmartMoneyTransactionRecord[];
+}
+
+
 
 

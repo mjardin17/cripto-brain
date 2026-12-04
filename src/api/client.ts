@@ -58,6 +58,8 @@ import type {
   SettlementQueueItem,
   SettlementQueueResponse,
   SettlementReviewResponse,
+  SmartMoneyOverviewResponse,
+  SmartMoneyTraderDetailResponse,
   SoakMode,
   SoakRunRecord,
   SolanaDiscoverResponse,
@@ -1055,6 +1057,75 @@ export const certaintyApi = {
       method: 'POST',
       body: JSON.stringify({ prices: prices ?? null }),
     }),
+
+  // Smart Money Intelligence & Strategy Replication
+  getSmartMoneyOverview: () =>
+    apiFetch<SmartMoneyOverviewResponse>('/api/smart-money/overview'),
+
+  getSmartMoneyTraderDetail: (traderId: string) =>
+    apiFetch<SmartMoneyTraderDetailResponse>(
+      `/api/smart-money/traders/${encodeURIComponent(traderId)}`
+    ),
+
+  discoverSmartMoney: (payload?: {
+    hl_limit?: number;
+    okx_limit?: number;
+    include_dex_anomalies?: boolean;
+  }) =>
+    apiFetch<Record<string, unknown>>('/api/smart-money/discover', {
+      method: 'POST',
+      body: JSON.stringify(payload ?? { hl_limit: 4, okx_limit: 4, include_dex_anomalies: true }),
+    }),
+
+  replicateSmartMoneyStrategies: () =>
+    apiFetch<Record<string, unknown>>('/api/smart-money/strategies/replicate', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  runSmartMoneyBacktests: (payload?: {
+    bar?: string;
+    candle_limit?: number;
+    starting_capital_usd?: number;
+  }) =>
+    apiFetch<Record<string, unknown>>('/api/smart-money/backtests/run', {
+      method: 'POST',
+      body: JSON.stringify(
+        payload ?? { bar: '4H', candle_limit: 160, starting_capital_usd: 100000 }
+      ),
+    }),
+
+  scanSmartMoneyRadar: (payload?: { assets?: string[]; dataset_split?: DatasetSplit }) =>
+    apiFetch<Record<string, unknown>>('/api/smart-money/radar/scan', {
+      method: 'POST',
+      body: JSON.stringify(
+        payload ?? { assets: ['BTC', 'ETH', 'SOL'], dataset_split: 'VALIDATION' }
+      ),
+    }),
+
+  checkSmartMoneyDecay: () =>
+    apiFetch<Record<string, unknown>>('/api/smart-money/decay/check', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+
+  resolveSmartMoneyOpportunity: (
+    oppId: string,
+    payload: {
+      outcome_result: 'YES' | 'NO' | 'VOID';
+      simulated_trade_pnl_pct?: number | null;
+      entry_quality?: 'STRONG' | 'REASONABLE' | 'POOR';
+      exit_quality?: 'EFFECTIVE' | 'SUBOPTIMAL' | 'STOPPED_OUT';
+      notes?: string;
+    }
+  ) =>
+    apiFetch<Record<string, unknown>>(
+      `/api/smart-money/opportunities/${encodeURIComponent(oppId)}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    ),
 };
 
 

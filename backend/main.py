@@ -87,6 +87,7 @@ from backend.security.dependencies import (
     optional_authenticated_user,
     set_auth_cookies,
 )
+from backend.smart_money.service import SmartMoneyIntelligenceService
 from backend.solana_desk.engine import PersistentSolanaDesk
 from backend.storage.duckdb_store import DuckDBStore, utc_now_iso
 from backend.venues.kalshi import KalshiReadOnlyClient
@@ -111,6 +112,8 @@ def sanitize_error_message(raw: Any) -> str:
         "CERTAINTY_BOOTSTRAP_TOKEN",
         "CERTAINTY_ARENA_SERVICE_TOKEN",
         "CERTAINTY_ARENA_HMAC_SECRET",
+        "NANSEN_API_KEY",
+        "ARKHAM_API_KEY",
     ):
         secret = os.environ.get(env_name, "").strip()
         if len(secret) >= 6:
@@ -196,6 +199,31 @@ class AdminResetTokenRequest(BaseModel):
 
 class SessionRevokeRequest(BaseModel):
     reason: str = Field(default="Revoked by authorized principal", min_length=3, max_length=200)
+
+
+class SmartMoneyDiscoverRequest(BaseModel):
+    hl_limit: int = Field(default=4, ge=0, le=10)
+    okx_limit: int = Field(default=4, ge=0, le=10)
+    include_dex_anomalies: bool = True
+
+
+class SmartMoneyBacktestRequest(BaseModel):
+    bar: str = Field(default="4H", min_length=2, max_length=8)
+    candle_limit: int = Field(default=180, ge=40, le=300)
+    starting_capital_usd: float = Field(default=100_000.0, ge=1_000.0, le=10_000_000.0)
+
+
+class SmartMoneyRadarRequest(BaseModel):
+    assets: list[str] = Field(default_factory=lambda: ["BTC", "ETH", "SOL"])
+    dataset_split: Literal["TRAIN", "VALIDATION", "TEST"] = "VALIDATION"
+
+
+class SmartMoneyResolveRequest(BaseModel):
+    outcome_result: Literal["YES", "NO", "VOID"]
+    simulated_trade_pnl_pct: float | None = Field(default=None, ge=-100.0, le=500.0)
+    entry_quality: Literal["STRONG", "REASONABLE", "POOR"] = "REASONABLE"
+    exit_quality: Literal["EFFECTIVE", "SUBOPTIMAL", "STOPPED_OUT"] = "EFFECTIVE"
+    notes: str = Field(default="", max_length=400)
 
 
 class ScanRequest(BaseModel):
@@ -633,6 +661,11 @@ def create_app(
     )
     if enable_background_loop and os.environ.get("CERTAINTY_DISABLE_SUPERVISOR_LOOP") != "1":
         supervisor.register_tick_hook(ai_council_engine.tick_autonomous_cadence)
+    smart_money_service = SmartMoneyIntelligenceService(
+        store=store,
+        risk_gate=risk_gate,
+        prob_engine=prob_engine,
+    )
     auth_manager = AuthManager(store=store, settings=sec_settings)
     rate_limiter = DuckDBRateLimiter(
         store=store,
@@ -713,6 +746,7 @@ def create_app(
     app.state.market_driver_engine = market_driver_engine
     app.state.ai_council_engine = ai_council_engine
     app.state.solana_desk = solana_desk
+    app.state.smart_money_service = smart_money_service
     app.state.poly_client = poly_client
     app.state.kalshi_client = kalshi_client
     app.state.security_settings = sec_settings
@@ -3166,6 +3200,162 @@ def create_app(
                 detail=f"Solana position mark failed: {sanitize_error_message(exc)}",
             ) from exc
 
+    # ------------------------------------------------------------------
+    # Smart Money Intelligence & Strategy Replication Endpoints (Phases 1-6)
+    # ------------------------------------------------------------------
+
+    @app.get("/api/smart-money/overview")
+    async def smart_money_overview(
+        _: AuthenticatedUser = Depends(read_only_guard),
+    ) -> dict[str, Any]:
+        return smart_money_service.get_overview()
+
+    @app.get("/api/smart-money/providers")
+    async def smart_money_providers(
+        _: AuthenticatedUser = Depends(read_only_guard),
+    ) -> dict[str, Any]:
+        return {
+            "providers": smart_money_service.get_provider_statuses(),
+            "live_trading_enabled": False,
+        }
+
+    @app.get("/api/smart-money/traders/{trader_id:path}")
+    async def smart_money_trader_detail(
+        trader_id: str,
+        _: AuthenticatedUser = Depends(read_only_guard),
+    ) -> dict[str, Any]:
+        detail = smart_money_service.get_trader_detail(trader_id)
+        if not detail:
+            raise HTTPException(status_code=404, detail="Trader profile not found")
+        return detail
+
+    @app.post("/api/smart-money/discover")
+    async def smart_money_discover(
+        req: SmartMoneyDiscoverRequest,
+        request: Request,
+        user: AuthenticatedUser = Depends(analyst_guard),
+    ) -> dict[str, Any]:
+        auth_manager.record_audit_event(
+            event_type="SMART_MONEY_DISCOVERY_RUN",
+            outcome="SUCCESS",
+            ip_address=resolve_client_ip(request, sec_settings),
+            endpoint=request.url.path,
+            method="POST",
+            user_id=user.user_id,
+            username=user.username,
+            role=user.role,
+            detail={"hl_limit": req.hl_limit, "okx_limit": req.okx_limit},
+        )
+        try:
+            return await smart_money_service.discover_smart_money(
+                hl_limit=req.hl_limit,
+                okx_limit=req.okx_limit,
+                include_dex_anomalies=req.include_dex_anomalies,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Smart Money discovery failed: {sanitize_error_message(exc)}",
+            ) from exc
+
+    @app.post("/api/smart-money/strategies/replicate")
+    async def smart_money_replicate_strategies(
+        _: AuthenticatedUser = Depends(analyst_guard),
+    ) -> dict[str, Any]:
+        strategies = smart_money_service.replicate_strategies()
+        return {
+            "count": len(strategies),
+            "strategies": strategies,
+            "live_trading_enabled": False,
+        }
+
+    @app.post("/api/smart-money/backtests/run")
+    async def smart_money_run_backtests_and_competition(
+        req: SmartMoneyBacktestRequest,
+        _: AuthenticatedUser = Depends(analyst_guard),
+    ) -> dict[str, Any]:
+        try:
+            return await smart_money_service.run_backtests_and_competition(
+                bar=req.bar,
+                candle_limit=req.candle_limit,
+                starting_capital_usd=req.starting_capital_usd,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=sanitize_error_message(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Backtest/competition run failed: {sanitize_error_message(exc)}",
+            ) from exc
+
+    @app.post("/api/smart-money/radar/scan")
+    async def smart_money_radar_scan(
+        req: SmartMoneyRadarRequest,
+        _: AuthenticatedUser = Depends(analyst_guard),
+    ) -> dict[str, Any]:
+        clean_assets = tuple(
+            a.strip().upper() for a in req.assets if re.match(r"^[A-Za-z0-9]{2,12}$", a.strip())
+        )[:6]
+        if not clean_assets:
+            raise HTTPException(status_code=400, detail="Provide at least one valid asset symbol")
+        try:
+            return await smart_money_service.scan_opportunity_radar(
+                assets=clean_assets,
+                dataset_split=req.dataset_split,
+            )
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Opportunity Radar scan failed: {sanitize_error_message(exc)}",
+            ) from exc
+
+    @app.post("/api/smart-money/decay/check")
+    async def smart_money_decay_check(
+        _: AuthenticatedUser = Depends(analyst_guard),
+    ) -> dict[str, Any]:
+        alerts = smart_money_service.decay_detector.evaluate_all_strategies()
+        return {
+            "alerts_triggered": len(alerts),
+            "alerts": alerts,
+            "live_trading_enabled": False,
+        }
+
+    @app.post("/api/smart-money/opportunities/{opp_id}/resolve")
+    async def smart_money_resolve_opportunity(
+        opp_id: str,
+        req: SmartMoneyResolveRequest,
+        request: Request,
+        user: AuthenticatedUser = Depends(operator_guard),
+    ) -> dict[str, Any]:
+        try:
+            result = smart_money_service.learning_loop.resolve_opportunity_outcome(
+                opp_id=opp_id,
+                outcome_result=req.outcome_result,
+                operator=user.username,
+                simulated_trade_pnl_pct=req.simulated_trade_pnl_pct,
+                entry_quality=req.entry_quality,
+                exit_quality=req.exit_quality,
+                notes=req.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=sanitize_error_message(exc)) from exc
+        auth_manager.record_audit_event(
+            event_type="SMART_MONEY_OPPORTUNITY_RESOLVED",
+            outcome="SUCCESS",
+            ip_address=resolve_client_ip(request, sec_settings),
+            endpoint=request.url.path,
+            method="POST",
+            user_id=user.user_id,
+            username=user.username,
+            role=user.role,
+            detail={
+                "opp_id": opp_id,
+                "outcome_result": req.outcome_result,
+                "quarantined_from_tuning": result["quarantined_from_tuning"],
+            },
+        )
+        return result
+
     @app.get("/api/modules/status")
     async def modules_status(_: AuthenticatedUser = Depends(read_only_guard)) -> dict[str, Any]:
         counts = store.get_counts()
@@ -3186,6 +3376,14 @@ def create_app(
                 "phase": "Unified Milestone",
                 "status": "ACTIVE_SIMULATED",
                 "provenance": "SIMULATED",
+                "live_execution": False,
+            },
+            "smart_money": {
+                "venue_id": "smart_money_intelligence",
+                "name": "Smart Money Intelligence & Strategy Replication",
+                "phase": "Unified Research Upgrade",
+                "status": "ACTIVE_READ_ONLY_RESEARCH",
+                "provenance": "LIVE",
                 "live_execution": False,
             },
         }

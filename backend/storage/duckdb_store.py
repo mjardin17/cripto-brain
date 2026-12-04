@@ -1095,6 +1095,266 @@ class DuckDBStore:
                 )
                 """
             )
+            # ------------------------------------------------------------------
+            # Smart Money Intelligence & Strategy Replication (Additive Migration)
+            # ------------------------------------------------------------------
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_traders (
+                    trader_id VARCHAR PRIMARY KEY,
+                    provider VARCHAR NOT NULL,
+                    wallet_or_code VARCHAR NOT NULL,
+                    display_name VARCHAR NOT NULL,
+                    entity_label VARCHAR,
+                    account_value_usd DOUBLE,
+                    realized_pnl_usd DOUBLE,
+                    unrealized_pnl_usd DOUBLE,
+                    total_pnl_usd DOUBLE,
+                    roi_pct DOUBLE,
+                    win_rate DOUBLE,
+                    profit_factor DOUBLE,
+                    max_drawdown_pct DOUBLE,
+                    return_consistency DOUBLE,
+                    avg_holding_hours DOUBLE,
+                    avg_position_size_usd DOUBLE,
+                    observed_leverage DOUBLE,
+                    trading_frequency_per_week DOUBLE,
+                    sample_size INTEGER NOT NULL,
+                    active_days INTEGER NOT NULL,
+                    btc_benchmark_alpha_pct DOUBLE,
+                    asset_preferences_json VARCHAR NOT NULL,
+                    favorable_conditions_json VARCHAR NOT NULL,
+                    quality_score DOUBLE NOT NULL,
+                    qualified BOOLEAN NOT NULL,
+                    disqualification_reasons_json VARCHAR NOT NULL,
+                    suspicious_flags_json VARCHAR NOT NULL,
+                    verified_fields_json VARCHAR NOT NULL,
+                    estimated_fields_json VARCHAR NOT NULL,
+                    unavailable_fields_json VARCHAR NOT NULL,
+                    provenance VARCHAR NOT NULL,
+                    raw_summary_json VARCHAR NOT NULL,
+                    fetched_at VARCHAR NOT NULL,
+                    updated_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_transactions (
+                    tx_id VARCHAR PRIMARY KEY,
+                    trader_id VARCHAR NOT NULL,
+                    provider VARCHAR NOT NULL,
+                    asset VARCHAR NOT NULL,
+                    side VARCHAR NOT NULL,
+                    direction VARCHAR NOT NULL,
+                    entry_price DOUBLE,
+                    exit_price DOUBLE,
+                    size_usd DOUBLE,
+                    leverage DOUBLE,
+                    realized_pnl_usd DOUBLE,
+                    fee_usd DOUBLE,
+                    holding_hours DOUBLE,
+                    tx_timestamp VARCHAR NOT NULL,
+                    tx_hash VARCHAR,
+                    is_transfer_suspect BOOLEAN NOT NULL,
+                    verified BOOLEAN NOT NULL,
+                    raw_json VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_dna_profiles (
+                    trader_id VARCHAR PRIMARY KEY,
+                    primary_style VARCHAR NOT NULL,
+                    secondary_styles_json VARCHAR NOT NULL,
+                    entry_patterns_json VARCHAR NOT NULL,
+                    exit_patterns_json VARCHAR NOT NULL,
+                    position_building_style VARCHAR NOT NULL,
+                    profit_taking_style VARCHAR NOT NULL,
+                    risk_management_profile VARCHAR NOT NULL,
+                    momentum_vs_reversal_score DOUBLE NOT NULL,
+                    favorable_regimes_json VARCHAR NOT NULL,
+                    unfavorable_regimes_json VARCHAR NOT NULL,
+                    operating_explanation VARCHAR NOT NULL,
+                    copy_warning VARCHAR NOT NULL,
+                    evidence_sample_size INTEGER NOT NULL,
+                    analyzed_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_strategies (
+                    strategy_id VARCHAR PRIMARY KEY,
+                    name VARCHAR NOT NULL,
+                    archetype VARCHAR NOT NULL,
+                    asset VARCHAR NOT NULL,
+                    source_trader_ids_json VARCHAR NOT NULL,
+                    entry_rules_json VARCHAR NOT NULL,
+                    exit_rules_json VARCHAR NOT NULL,
+                    invalidation_rules_json VARCHAR NOT NULL,
+                    position_sizing_json VARCHAR NOT NULL,
+                    risk_limits_json VARCHAR NOT NULL,
+                    fee_bps DOUBLE NOT NULL,
+                    slippage_bps DOUBLE NOT NULL,
+                    status VARCHAR NOT NULL,
+                    confidence_weight DOUBLE NOT NULL,
+                    decay_status VARCHAR NOT NULL,
+                    description VARCHAR NOT NULL,
+                    provenance VARCHAR NOT NULL,
+                    created_at VARCHAR NOT NULL,
+                    updated_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_backtests (
+                    backtest_id VARCHAR PRIMARY KEY,
+                    strategy_id VARCHAR NOT NULL,
+                    dataset_snapshot_id VARCHAR NOT NULL,
+                    dataset_split VARCHAR NOT NULL,
+                    asset VARCHAR NOT NULL,
+                    timeframe VARCHAR NOT NULL,
+                    window_start VARCHAR NOT NULL,
+                    window_end VARCHAR NOT NULL,
+                    starting_capital_usd DOUBLE NOT NULL,
+                    ending_capital_usd DOUBLE NOT NULL,
+                    total_return_pct DOUBLE NOT NULL,
+                    btc_buy_hold_return_pct DOUBLE,
+                    eth_buy_hold_return_pct DOUBLE,
+                    max_drawdown_pct DOUBLE NOT NULL,
+                    profit_factor DOUBLE NOT NULL,
+                    win_rate DOUBLE NOT NULL,
+                    sharpe_ratio DOUBLE NOT NULL,
+                    trade_count INTEGER NOT NULL,
+                    fees_paid_usd DOUBLE NOT NULL,
+                    slippage_cost_usd DOUBLE NOT NULL,
+                    lookahead_checked BOOLEAN NOT NULL,
+                    leakage_checked BOOLEAN NOT NULL,
+                    provenance VARCHAR NOT NULL,
+                    equity_curve_json VARCHAR NOT NULL,
+                    trades_json VARCHAR NOT NULL,
+                    run_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_competition_entries (
+                    entry_id VARCHAR PRIMARY KEY,
+                    competition_id VARCHAR NOT NULL,
+                    competitor_type VARCHAR NOT NULL,
+                    competitor_id VARCHAR NOT NULL,
+                    label VARCHAR NOT NULL,
+                    dataset_snapshot_id VARCHAR NOT NULL,
+                    dataset_split VARCHAR NOT NULL,
+                    starting_capital_usd DOUBLE NOT NULL,
+                    virtual_balance_usd DOUBLE NOT NULL,
+                    total_pnl_usd DOUBLE NOT NULL,
+                    return_pct DOUBLE NOT NULL,
+                    max_drawdown_pct DOUBLE NOT NULL,
+                    win_rate DOUBLE NOT NULL,
+                    profit_factor DOUBLE NOT NULL,
+                    sharpe_ratio DOUBLE NOT NULL,
+                    trade_count INTEGER NOT NULL,
+                    promotion_eligible BOOLEAN NOT NULL,
+                    promotion_blocker VARCHAR,
+                    provenance VARCHAR NOT NULL,
+                    evaluated_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_opportunities (
+                    opp_id VARCHAR PRIMARY KEY,
+                    asset VARCHAR NOT NULL,
+                    direction VARCHAR NOT NULL,
+                    entry_zone_low DOUBLE NOT NULL,
+                    entry_zone_high DOUBLE NOT NULL,
+                    invalidation_level DOUBLE NOT NULL,
+                    exit_zones_json VARCHAR NOT NULL,
+                    estimated_success_prob DOUBLE NOT NULL,
+                    prob_method VARCHAR NOT NULL,
+                    expected_rr DOUBLE NOT NULL,
+                    confidence_level VARCHAR NOT NULL,
+                    data_freshness_sec INTEGER NOT NULL,
+                    signal_drivers_json VARCHAR NOT NULL,
+                    trader_evidence_json VARCHAR NOT NULL,
+                    counterarguments_json VARCHAR NOT NULL,
+                    council_score DOUBLE NOT NULL,
+                    council_decision VARCHAR NOT NULL,
+                    council_disagreements_json VARCHAR NOT NULL,
+                    council_explanation VARCHAR NOT NULL,
+                    linked_prediction_id VARCHAR,
+                    risk_gate_audit_id VARCHAR,
+                    risk_gate_approved BOOLEAN NOT NULL,
+                    dataset_split VARCHAR NOT NULL,
+                    provenance VARCHAR NOT NULL,
+                    status VARCHAR NOT NULL,
+                    outcome_result VARCHAR,
+                    discovered_at VARCHAR NOT NULL,
+                    resolved_at VARCHAR
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_council_votes (
+                    vote_id VARCHAR PRIMARY KEY,
+                    opp_id VARCHAR NOT NULL,
+                    agent_role VARCHAR NOT NULL,
+                    stance VARCHAR NOT NULL,
+                    score DOUBLE NOT NULL,
+                    confidence DOUBLE NOT NULL,
+                    historical_accuracy_weight DOUBLE NOT NULL,
+                    evidence_json VARCHAR NOT NULL,
+                    challenges_json VARCHAR NOT NULL,
+                    rationale VARCHAR NOT NULL,
+                    created_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_decay_alerts (
+                    alert_id VARCHAR PRIMARY KEY,
+                    strategy_id VARCHAR NOT NULL,
+                    strategy_name VARCHAR NOT NULL,
+                    severity VARCHAR NOT NULL,
+                    decay_score DOUBLE NOT NULL,
+                    metrics_delta_json VARCHAR NOT NULL,
+                    previous_confidence DOUBLE NOT NULL,
+                    updated_confidence DOUBLE NOT NULL,
+                    reason VARCHAR NOT NULL,
+                    detected_at VARCHAR NOT NULL
+                )
+                """
+            )
+            self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS smart_money_learning_records (
+                    record_id VARCHAR PRIMARY KEY,
+                    opp_id VARCHAR NOT NULL,
+                    strategy_id VARCHAR,
+                    linked_prediction_id VARCHAR,
+                    dataset_split VARCHAR NOT NULL,
+                    quarantined_from_tuning BOOLEAN NOT NULL,
+                    forecast_correct BOOLEAN,
+                    simulated_trade_pnl_pct DOUBLE,
+                    entry_quality VARCHAR NOT NULL,
+                    exit_quality VARCHAR NOT NULL,
+                    risk_assessment_accurate BOOLEAN NOT NULL,
+                    useful_evidence_json VARCHAR NOT NULL,
+                    analyst_evaluations_json VARCHAR NOT NULL,
+                    brier_score DOUBLE,
+                    notes VARCHAR NOT NULL,
+                    evaluated_at VARCHAR NOT NULL
+                )
+                """
+            )
 
     def _seed_initial_memory_if_empty(self) -> None:
         with self._lock:
@@ -2655,6 +2915,746 @@ class DuckDBStore:
             rows = self._conn.execute(sql, params).fetchall()
             cols = [d[0] for d in self._conn.description]
             return [self._row_to_settlement_queue_item(cols, r) for r in rows]
+
+    # ------------------------------------------------------------------
+    # Smart Money Intelligence & Strategy Replication Persistence
+    # ------------------------------------------------------------------
+
+    def upsert_smart_money_trader(self, rec: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_traders (
+                    trader_id, provider, wallet_or_code, display_name, entity_label,
+                    account_value_usd, realized_pnl_usd, unrealized_pnl_usd, total_pnl_usd,
+                    roi_pct, win_rate, profit_factor, max_drawdown_pct, return_consistency,
+                    avg_holding_hours, avg_position_size_usd, observed_leverage,
+                    trading_frequency_per_week, sample_size, active_days,
+                    btc_benchmark_alpha_pct, asset_preferences_json, favorable_conditions_json,
+                    quality_score, qualified, disqualification_reasons_json,
+                    suspicious_flags_json, verified_fields_json, estimated_fields_json,
+                    unavailable_fields_json, provenance, raw_summary_json,
+                    fetched_at, updated_at
+                ) VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    rec["trader_id"],
+                    rec["provider"],
+                    rec["wallet_or_code"],
+                    rec["display_name"],
+                    rec.get("entity_label"),
+                    rec.get("account_value_usd"),
+                    rec.get("realized_pnl_usd"),
+                    rec.get("unrealized_pnl_usd"),
+                    rec.get("total_pnl_usd"),
+                    rec.get("roi_pct"),
+                    rec.get("win_rate"),
+                    rec.get("profit_factor"),
+                    rec.get("max_drawdown_pct"),
+                    rec.get("return_consistency"),
+                    rec.get("avg_holding_hours"),
+                    rec.get("avg_position_size_usd"),
+                    rec.get("observed_leverage"),
+                    rec.get("trading_frequency_per_week"),
+                    int(rec.get("sample_size", 0)),
+                    int(rec.get("active_days", 0)),
+                    rec.get("btc_benchmark_alpha_pct"),
+                    json.dumps(rec.get("asset_preferences") or []),
+                    json.dumps(rec.get("favorable_conditions") or []),
+                    float(rec.get("quality_score", 0.0)),
+                    bool(rec.get("qualified", False)),
+                    json.dumps(rec.get("disqualification_reasons") or []),
+                    json.dumps(rec.get("suspicious_flags") or []),
+                    json.dumps(rec.get("verified_fields") or []),
+                    json.dumps(rec.get("estimated_fields") or []),
+                    json.dumps(rec.get("unavailable_fields") or []),
+                    rec.get("provenance", "LIVE"),
+                    json.dumps(rec.get("raw_summary") or {}),
+                    rec.get("fetched_at") or now,
+                    now,
+                ],
+            )
+            return self.get_smart_money_trader(rec["trader_id"]) or rec
+
+    def _row_to_smart_money_trader(self, cols: list[str], row: tuple[Any, ...]) -> dict[str, Any]:
+        d = dict(zip(cols, row))
+        for src_col, dst_key in (
+            ("asset_preferences_json", "asset_preferences"),
+            ("favorable_conditions_json", "favorable_conditions"),
+            ("disqualification_reasons_json", "disqualification_reasons"),
+            ("suspicious_flags_json", "suspicious_flags"),
+            ("verified_fields_json", "verified_fields"),
+            ("estimated_fields_json", "estimated_fields"),
+            ("unavailable_fields_json", "unavailable_fields"),
+            ("raw_summary_json", "raw_summary"),
+        ):
+            raw_val = d.pop(src_col, None)
+            try:
+                d[dst_key] = json.loads(raw_val) if raw_val else ([] if dst_key != "raw_summary" else {})
+            except Exception:
+                d[dst_key] = [] if dst_key != "raw_summary" else {}
+        return d
+
+    def get_smart_money_trader(self, trader_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM smart_money_traders WHERE trader_id = ?",
+                [trader_id],
+            ).fetchone()
+            if not row:
+                return None
+            cols = [d[0] for d in self._conn.description]
+            return self._row_to_smart_money_trader(cols, row)
+
+    def list_smart_money_traders(
+        self,
+        *,
+        provider: str | None = None,
+        qualified_only: bool = False,
+        limit: int = 100,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if provider:
+            clauses.append("provider = ?")
+            params.append(provider.strip().lower())
+        if qualified_only:
+            clauses.append("qualified = TRUE")
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM smart_money_traders {where_sql} ORDER BY qualified DESC, quality_score DESC, updated_at DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            return [self._row_to_smart_money_trader(cols, r) for r in rows]
+
+    def upsert_smart_money_transactions(self, txns: list[dict[str, Any]]) -> int:
+        if not txns:
+            return 0
+        with self._lock:
+            count = 0
+            for tx in txns:
+                self._conn.execute(
+                    """
+                    INSERT OR REPLACE INTO smart_money_transactions (
+                        tx_id, trader_id, provider, asset, side, direction,
+                        entry_price, exit_price, size_usd, leverage, realized_pnl_usd,
+                        fee_usd, holding_hours, tx_timestamp, tx_hash,
+                        is_transfer_suspect, verified, raw_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        tx["tx_id"],
+                        tx["trader_id"],
+                        tx["provider"],
+                        tx["asset"],
+                        tx["side"],
+                        tx.get("direction", "UNKNOWN"),
+                        tx.get("entry_price"),
+                        tx.get("exit_price"),
+                        tx.get("size_usd"),
+                        tx.get("leverage"),
+                        tx.get("realized_pnl_usd"),
+                        tx.get("fee_usd"),
+                        tx.get("holding_hours"),
+                        tx["tx_timestamp"],
+                        tx.get("tx_hash"),
+                        bool(tx.get("is_transfer_suspect", False)),
+                        bool(tx.get("verified", True)),
+                        json.dumps(tx.get("raw") or {}),
+                    ],
+                )
+                count += 1
+            return count
+
+    def list_smart_money_transactions(
+        self, *, trader_id: str | None = None, limit: int = 200
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if trader_id:
+            clauses.append("trader_id = ?")
+            params.append(trader_id)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM smart_money_transactions {where_sql} ORDER BY tx_timestamp DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(zip(cols, r))
+                raw_s = d.pop("raw_json", "{}")
+                try:
+                    d["raw"] = json.loads(raw_s) if raw_s else {}
+                except Exception:
+                    d["raw"] = {}
+                out.append(d)
+            return out
+
+    def upsert_smart_money_dna(self, profile: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_dna_profiles (
+                    trader_id, primary_style, secondary_styles_json, entry_patterns_json,
+                    exit_patterns_json, position_building_style, profit_taking_style,
+                    risk_management_profile, momentum_vs_reversal_score,
+                    favorable_regimes_json, unfavorable_regimes_json,
+                    operating_explanation, copy_warning, evidence_sample_size, analyzed_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    profile["trader_id"],
+                    profile["primary_style"],
+                    json.dumps(profile.get("secondary_styles") or []),
+                    json.dumps(profile.get("entry_patterns") or []),
+                    json.dumps(profile.get("exit_patterns") or []),
+                    profile["position_building_style"],
+                    profile["profit_taking_style"],
+                    profile["risk_management_profile"],
+                    float(profile.get("momentum_vs_reversal_score", 0.0)),
+                    json.dumps(profile.get("favorable_regimes") or []),
+                    json.dumps(profile.get("unfavorable_regimes") or []),
+                    profile["operating_explanation"],
+                    profile["copy_warning"],
+                    int(profile.get("evidence_sample_size", 0)),
+                    profile.get("analyzed_at") or now,
+                ],
+            )
+            return self.get_smart_money_dna(profile["trader_id"]) or profile
+
+    def _row_to_dna(self, cols: list[str], row: tuple[Any, ...]) -> dict[str, Any]:
+        d = dict(zip(cols, row))
+        for src_col, dst_key in (
+            ("secondary_styles_json", "secondary_styles"),
+            ("entry_patterns_json", "entry_patterns"),
+            ("exit_patterns_json", "exit_patterns"),
+            ("favorable_regimes_json", "favorable_regimes"),
+            ("unfavorable_regimes_json", "unfavorable_regimes"),
+        ):
+            raw_v = d.pop(src_col, "[]")
+            try:
+                d[dst_key] = json.loads(raw_v) if raw_v else []
+            except Exception:
+                d[dst_key] = []
+        return d
+
+    def get_smart_money_dna(self, trader_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM smart_money_dna_profiles WHERE trader_id = ?",
+                [trader_id],
+            ).fetchone()
+            if not row:
+                return None
+            cols = [d[0] for d in self._conn.description]
+            return self._row_to_dna(cols, row)
+
+    def list_smart_money_dna_profiles(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM smart_money_dna_profiles ORDER BY analyzed_at DESC LIMIT ?",
+                [limit],
+            ).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            return [self._row_to_dna(cols, r) for r in rows]
+
+    def upsert_smart_money_strategy(self, strat: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_strategies (
+                    strategy_id, name, archetype, asset, source_trader_ids_json,
+                    entry_rules_json, exit_rules_json, invalidation_rules_json,
+                    position_sizing_json, risk_limits_json, fee_bps, slippage_bps,
+                    status, confidence_weight, decay_status, description,
+                    provenance, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    strat["strategy_id"],
+                    strat["name"],
+                    strat["archetype"],
+                    strat["asset"],
+                    json.dumps(strat.get("source_trader_ids") or []),
+                    json.dumps(strat.get("entry_rules") or {}),
+                    json.dumps(strat.get("exit_rules") or {}),
+                    json.dumps(strat.get("invalidation_rules") or {}),
+                    json.dumps(strat.get("position_sizing") or {}),
+                    json.dumps(strat.get("risk_limits") or {}),
+                    float(strat.get("fee_bps", 5.0)),
+                    float(strat.get("slippage_bps", 5.0)),
+                    strat.get("status", "CANDIDATE"),
+                    float(strat.get("confidence_weight", 1.0)),
+                    strat.get("decay_status", "HEALTHY"),
+                    strat.get("description", ""),
+                    strat.get("provenance", "SIMULATED"),
+                    strat.get("created_at") or now,
+                    now,
+                ],
+            )
+            return self.get_smart_money_strategy(strat["strategy_id"]) or strat
+
+    def _row_to_strategy(self, cols: list[str], row: tuple[Any, ...]) -> dict[str, Any]:
+        d = dict(zip(cols, row))
+        for src_col, dst_key, default_val in (
+            ("source_trader_ids_json", "source_trader_ids", []),
+            ("entry_rules_json", "entry_rules", {}),
+            ("exit_rules_json", "exit_rules", {}),
+            ("invalidation_rules_json", "invalidation_rules", {}),
+            ("position_sizing_json", "position_sizing", {}),
+            ("risk_limits_json", "risk_limits", {}),
+        ):
+            raw_v = d.pop(src_col, None)
+            try:
+                d[dst_key] = json.loads(raw_v) if raw_v else default_val
+            except Exception:
+                d[dst_key] = default_val
+        return d
+
+    def get_smart_money_strategy(self, strategy_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM smart_money_strategies WHERE strategy_id = ?",
+                [strategy_id],
+            ).fetchone()
+            if not row:
+                return None
+            cols = [d[0] for d in self._conn.description]
+            return self._row_to_strategy(cols, row)
+
+    def list_smart_money_strategies(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM smart_money_strategies ORDER BY confidence_weight DESC, updated_at DESC LIMIT ?",
+                [limit],
+            ).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            return [self._row_to_strategy(cols, r) for r in rows]
+
+    def update_smart_money_strategy_confidence(
+        self, strategy_id: str, *, confidence_weight: float, decay_status: str
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE smart_money_strategies
+                SET confidence_weight = ?, decay_status = ?, updated_at = ?
+                WHERE strategy_id = ?
+                """,
+                [float(confidence_weight), decay_status, utc_now_iso(), strategy_id],
+            )
+
+    def insert_smart_money_backtest(self, bt: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_backtests (
+                    backtest_id, strategy_id, dataset_snapshot_id, dataset_split,
+                    asset, timeframe, window_start, window_end,
+                    starting_capital_usd, ending_capital_usd, total_return_pct,
+                    btc_buy_hold_return_pct, eth_buy_hold_return_pct,
+                    max_drawdown_pct, profit_factor, win_rate, sharpe_ratio,
+                    trade_count, fees_paid_usd, slippage_cost_usd,
+                    lookahead_checked, leakage_checked, provenance,
+                    equity_curve_json, trades_json, run_at
+                ) VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    bt["backtest_id"],
+                    bt["strategy_id"],
+                    bt["dataset_snapshot_id"],
+                    bt["dataset_split"],
+                    bt["asset"],
+                    bt["timeframe"],
+                    bt["window_start"],
+                    bt["window_end"],
+                    float(bt["starting_capital_usd"]),
+                    float(bt["ending_capital_usd"]),
+                    float(bt["total_return_pct"]),
+                    bt.get("btc_buy_hold_return_pct"),
+                    bt.get("eth_buy_hold_return_pct"),
+                    float(bt["max_drawdown_pct"]),
+                    float(bt["profit_factor"]),
+                    float(bt["win_rate"]),
+                    float(bt["sharpe_ratio"]),
+                    int(bt["trade_count"]),
+                    float(bt["fees_paid_usd"]),
+                    float(bt["slippage_cost_usd"]),
+                    bool(bt.get("lookahead_checked", True)),
+                    bool(bt.get("leakage_checked", True)),
+                    bt.get("provenance", "SIMULATED"),
+                    json.dumps(bt.get("equity_curve") or []),
+                    json.dumps(bt.get("trades") or []),
+                    bt.get("run_at") or now,
+                ],
+            )
+            return bt
+
+    def list_smart_money_backtests(
+        self,
+        *,
+        strategy_id: str | None = None,
+        dataset_split: str | None = None,
+        limit: int = 150,
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if strategy_id:
+            clauses.append("strategy_id = ?")
+            params.append(strategy_id)
+        if dataset_split:
+            clauses.append("dataset_split = ?")
+            params.append(dataset_split.strip().upper())
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM smart_money_backtests {where_sql} ORDER BY run_at DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(zip(cols, r))
+                for src, dst in (("equity_curve_json", "equity_curve"), ("trades_json", "trades")):
+                    raw_v = d.pop(src, "[]")
+                    try:
+                        d[dst] = json.loads(raw_v) if raw_v else []
+                    except Exception:
+                        d[dst] = []
+                out.append(d)
+            return out
+
+    def insert_smart_money_competition_entry(self, entry: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_competition_entries (
+                    entry_id, competition_id, competitor_type, competitor_id, label,
+                    dataset_snapshot_id, dataset_split, starting_capital_usd,
+                    virtual_balance_usd, total_pnl_usd, return_pct, max_drawdown_pct,
+                    win_rate, profit_factor, sharpe_ratio, trade_count,
+                    promotion_eligible, promotion_blocker, provenance, evaluated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    entry["entry_id"],
+                    entry["competition_id"],
+                    entry["competitor_type"],
+                    entry["competitor_id"],
+                    entry["label"],
+                    entry["dataset_snapshot_id"],
+                    entry["dataset_split"],
+                    float(entry["starting_capital_usd"]),
+                    float(entry["virtual_balance_usd"]),
+                    float(entry["total_pnl_usd"]),
+                    float(entry["return_pct"]),
+                    float(entry["max_drawdown_pct"]),
+                    float(entry["win_rate"]),
+                    float(entry["profit_factor"]),
+                    float(entry["sharpe_ratio"]),
+                    int(entry["trade_count"]),
+                    bool(entry.get("promotion_eligible", False)),
+                    entry.get("promotion_blocker"),
+                    entry.get("provenance", "SIMULATED"),
+                    entry.get("evaluated_at") or now,
+                ],
+            )
+            return entry
+
+    def list_smart_money_competition_entries(
+        self, *, competition_id: str | None = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if competition_id:
+            clauses.append("competition_id = ?")
+            params.append(competition_id)
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM smart_money_competition_entries {where_sql} ORDER BY evaluated_at DESC, sharpe_ratio DESC, return_pct DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            return [dict(zip(cols, r)) for r in rows]
+
+    def insert_smart_money_opportunity(
+        self, opp: dict[str, Any], votes: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_opportunities (
+                    opp_id, asset, direction, entry_zone_low, entry_zone_high,
+                    invalidation_level, exit_zones_json, estimated_success_prob,
+                    prob_method, expected_rr, confidence_level, data_freshness_sec,
+                    signal_drivers_json, trader_evidence_json, counterarguments_json,
+                    council_score, council_decision, council_disagreements_json,
+                    council_explanation, linked_prediction_id, risk_gate_audit_id,
+                    risk_gate_approved, dataset_split, provenance, status,
+                    outcome_result, discovered_at, resolved_at
+                ) VALUES (
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                )
+                """,
+                [
+                    opp["opp_id"],
+                    opp["asset"],
+                    opp["direction"],
+                    float(opp["entry_zone_low"]),
+                    float(opp["entry_zone_high"]),
+                    float(opp["invalidation_level"]),
+                    json.dumps(opp.get("exit_zones") or []),
+                    float(opp["estimated_success_prob"]),
+                    opp["prob_method"],
+                    float(opp["expected_rr"]),
+                    opp["confidence_level"],
+                    int(opp.get("data_freshness_sec", 0)),
+                    json.dumps(opp.get("signal_drivers") or []),
+                    json.dumps(opp.get("trader_evidence") or []),
+                    json.dumps(opp.get("counterarguments") or []),
+                    float(opp["council_score"]),
+                    opp["council_decision"],
+                    json.dumps(opp.get("council_disagreements") or []),
+                    opp.get("council_explanation", ""),
+                    opp.get("linked_prediction_id"),
+                    opp.get("risk_gate_audit_id"),
+                    bool(opp.get("risk_gate_approved", False)),
+                    opp.get("dataset_split", "VALIDATION"),
+                    opp.get("provenance", "LIVE"),
+                    opp.get("status", "OPEN"),
+                    opp.get("outcome_result"),
+                    opp.get("discovered_at") or now,
+                    opp.get("resolved_at"),
+                ],
+            )
+            for v in votes:
+                self._conn.execute(
+                    """
+                    INSERT OR REPLACE INTO smart_money_council_votes (
+                        vote_id, opp_id, agent_role, stance, score, confidence,
+                        historical_accuracy_weight, evidence_json, challenges_json,
+                        rationale, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    [
+                        v["vote_id"],
+                        opp["opp_id"],
+                        v["agent_role"],
+                        v["stance"],
+                        float(v["score"]),
+                        float(v["confidence"]),
+                        float(v.get("historical_accuracy_weight", 1.0)),
+                        json.dumps(v.get("evidence") or []),
+                        json.dumps(v.get("challenges") or []),
+                        v["rationale"],
+                        v.get("created_at") or now,
+                    ],
+                )
+            return self.get_smart_money_opportunity(opp["opp_id"]) or opp
+
+    def _row_to_opportunity(self, cols: list[str], row: tuple[Any, ...]) -> dict[str, Any]:
+        d = dict(zip(cols, row))
+        for src, dst in (
+            ("exit_zones_json", "exit_zones"),
+            ("signal_drivers_json", "signal_drivers"),
+            ("trader_evidence_json", "trader_evidence"),
+            ("counterarguments_json", "counterarguments"),
+            ("council_disagreements_json", "council_disagreements"),
+        ):
+            raw_v = d.pop(src, "[]")
+            try:
+                d[dst] = json.loads(raw_v) if raw_v else []
+            except Exception:
+                d[dst] = []
+        return d
+
+    def get_smart_money_opportunity(self, opp_id: str) -> dict[str, Any] | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM smart_money_opportunities WHERE opp_id = ?",
+                [opp_id],
+            ).fetchone()
+            if not row:
+                return None
+            cols = [d[0] for d in self._conn.description]
+            opp = self._row_to_opportunity(cols, row)
+            v_rows = self._conn.execute(
+                "SELECT * FROM smart_money_council_votes WHERE opp_id = ? ORDER BY agent_role ASC",
+                [opp_id],
+            ).fetchall()
+            v_cols = [d[0] for d in self._conn.description]
+            votes: list[dict[str, Any]] = []
+            for vr in v_rows:
+                vd = dict(zip(v_cols, vr))
+                for src, dst in (("evidence_json", "evidence"), ("challenges_json", "challenges")):
+                    raw_v = vd.pop(src, "[]")
+                    try:
+                        vd[dst] = json.loads(raw_v) if raw_v else []
+                    except Exception:
+                        vd[dst] = []
+                votes.append(vd)
+            opp["council_votes"] = votes
+            return opp
+
+    def list_smart_money_opportunities(
+        self, *, status: str | None = None, limit: int = 60
+    ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status:
+            clauses.append("status = ?")
+            params.append(status.strip().upper())
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"SELECT * FROM smart_money_opportunities {where_sql} ORDER BY discovered_at DESC LIMIT ?"
+        params.append(limit)
+        with self._lock:
+            rows = self._conn.execute(sql, params).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                opp = self._row_to_opportunity(cols, r)
+                v_rows = self._conn.execute(
+                    "SELECT * FROM smart_money_council_votes WHERE opp_id = ? ORDER BY agent_role ASC",
+                    [opp["opp_id"]],
+                ).fetchall()
+                v_cols = [d[0] for d in self._conn.description]
+                votes: list[dict[str, Any]] = []
+                for vr in v_rows:
+                    vd = dict(zip(v_cols, vr))
+                    for src, dst in (("evidence_json", "evidence"), ("challenges_json", "challenges")):
+                        raw_v = vd.pop(src, "[]")
+                        try:
+                            vd[dst] = json.loads(raw_v) if raw_v else []
+                        except Exception:
+                            vd[dst] = []
+                    votes.append(vd)
+                opp["council_votes"] = votes
+                out.append(opp)
+            return out
+
+    def update_smart_money_opportunity_outcome(
+        self, opp_id: str, *, status: str, outcome_result: str, resolved_at: str
+    ) -> None:
+        with self._lock:
+            self._conn.execute(
+                """
+                UPDATE smart_money_opportunities
+                SET status = ?, outcome_result = ?, resolved_at = ?
+                WHERE opp_id = ?
+                """,
+                [status, outcome_result, resolved_at, opp_id],
+            )
+
+    def insert_smart_money_decay_alert(self, alert: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_decay_alerts (
+                    alert_id, strategy_id, strategy_name, severity, decay_score,
+                    metrics_delta_json, previous_confidence, updated_confidence,
+                    reason, detected_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    alert["alert_id"],
+                    alert["strategy_id"],
+                    alert["strategy_name"],
+                    alert["severity"],
+                    float(alert["decay_score"]),
+                    json.dumps(alert.get("metrics_delta") or {}),
+                    float(alert["previous_confidence"]),
+                    float(alert["updated_confidence"]),
+                    alert["reason"],
+                    alert.get("detected_at") or now,
+                ],
+            )
+            return alert
+
+    def list_smart_money_decay_alerts(self, limit: int = 80) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM smart_money_decay_alerts ORDER BY detected_at DESC LIMIT ?",
+                [limit],
+            ).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(zip(cols, r))
+                raw_v = d.pop("metrics_delta_json", "{}")
+                try:
+                    d["metrics_delta"] = json.loads(raw_v) if raw_v else {}
+                except Exception:
+                    d["metrics_delta"] = {}
+                out.append(d)
+            return out
+
+    def insert_smart_money_learning_record(self, rec: dict[str, Any]) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT OR REPLACE INTO smart_money_learning_records (
+                    record_id, opp_id, strategy_id, linked_prediction_id,
+                    dataset_split, quarantined_from_tuning, forecast_correct,
+                    simulated_trade_pnl_pct, entry_quality, exit_quality,
+                    risk_assessment_accurate, useful_evidence_json,
+                    analyst_evaluations_json, brier_score, notes, evaluated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    rec["record_id"],
+                    rec["opp_id"],
+                    rec.get("strategy_id"),
+                    rec.get("linked_prediction_id"),
+                    rec["dataset_split"],
+                    bool(rec.get("quarantined_from_tuning", False)),
+                    rec.get("forecast_correct"),
+                    rec.get("simulated_trade_pnl_pct"),
+                    rec["entry_quality"],
+                    rec["exit_quality"],
+                    bool(rec.get("risk_assessment_accurate", True)),
+                    json.dumps(rec.get("useful_evidence") or []),
+                    json.dumps(rec.get("analyst_evaluations") or []),
+                    rec.get("brier_score"),
+                    rec.get("notes", ""),
+                    rec.get("evaluated_at") or now,
+                ],
+            )
+            return rec
+
+    def list_smart_money_learning_records(self, limit: int = 100) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM smart_money_learning_records ORDER BY evaluated_at DESC LIMIT ?",
+                [limit],
+            ).fetchall()
+            cols = [d[0] for d in self._conn.description]
+            out: list[dict[str, Any]] = []
+            for r in rows:
+                d = dict(zip(cols, r))
+                for src, dst in (
+                    ("useful_evidence_json", "useful_evidence"),
+                    ("analyst_evaluations_json", "analyst_evaluations"),
+                ):
+                    raw_v = d.pop(src, "[]")
+                    try:
+                        d[dst] = json.loads(raw_v) if raw_v else []
+                    except Exception:
+                        d[dst] = []
+                out.append(d)
+            return out
 
     def close(self) -> None:
         with self._lock:
