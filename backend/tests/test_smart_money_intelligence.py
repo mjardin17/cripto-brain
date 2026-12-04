@@ -37,6 +37,7 @@ from backend.smart_money.providers import (
 )
 from backend.smart_money.replication import partition_candles_chronologically
 from backend.smart_money.scoring import TraderDNAAnalyzer, TraderQualityScorer
+from backend.smart_money.radar_council import _weighted_empirical_win_rate
 
 
 def _make_sec_settings() -> SecuritySettings:
@@ -147,6 +148,29 @@ def _make_consistent_trader() -> RawTraderSnapshot:
         estimated_fields=["favorable_conditions"],
         unavailable_fields=[],
     )
+
+
+
+def test_empirical_probability_weights_backtests_by_trade_count_and_ignores_invalid_rows():
+    win_rate, sample_count = _weighted_empirical_win_rate(
+        [
+            {"trade_count": 100, "win_rate": 0.80},
+            {"trade_count": 10, "win_rate": 0.20},
+            {"trade_count": 1000, "win_rate": float("nan")},
+            {"trade_count": 1000, "win_rate": 1.20},
+            {"trade_count": 0, "win_rate": 1.00},
+            {"trade_count": "bad", "win_rate": 0.90},
+        ]
+    )
+
+    assert sample_count == 110
+    assert win_rate == pytest.approx((100 * 0.80 + 10 * 0.20) / 110)
+
+    insufficient_rate, insufficient_count = _weighted_empirical_win_rate(
+        [{"trade_count": 7, "win_rate": 0.90}]
+    )
+    assert insufficient_rate is None
+    assert insufficient_count == 7
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
