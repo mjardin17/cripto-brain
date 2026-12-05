@@ -35,7 +35,7 @@ from backend.smart_money.providers import (
     NansenSmartMoneyAdapter,
     RawTraderSnapshot,
 )
-from backend.smart_money.replication import partition_candles_chronologically
+from backend.smart_money.replication import VirtualTraderCompetition, partition_candles_chronologically
 from backend.smart_money.scoring import TraderDNAAnalyzer, TraderQualityScorer
 from backend.smart_money.radar_council import _weighted_empirical_win_rate
 from backend.smart_money.decay_learning import (
@@ -268,6 +268,59 @@ def test_calibration_store_join_requires_validation_prediction_and_original_prob
         assert loop._eligible_calibration_samples() == [("2026-01-01T00:00:00+00:00", 0.62, 1)]
     finally:
         store._conn.close()
+
+
+def test_validation_strategy_selector_requires_promotion_gates_and_beats_asset_benchmark():
+    entries = [
+        {
+            "competitor_type": "BENCHMARK_BTC", "competitor_id": "BUY_HOLD_BTC",
+            "label": "Buy & Hold BTC", "dataset_split": "VALIDATION",
+            "return_pct": 12.0, "sharpe_ratio": 1.0, "max_drawdown_pct": 15.0,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-A",
+            "label": "Candidate A", "asset": "BTC", "dataset_split": "VALIDATION",
+            "promotion_eligible": True, "trade_count": 24, "return_pct": 16.0,
+            "sharpe_ratio": 1.2, "max_drawdown_pct": 10.0, "profit_factor": 1.5,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-B",
+            "label": "Higher Sharpe but lower return", "asset": "BTC", "dataset_split": "VALIDATION",
+            "promotion_eligible": True, "trade_count": 30, "return_pct": 11.0,
+            "sharpe_ratio": 1.6, "max_drawdown_pct": 9.0, "profit_factor": 1.8,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-TEST",
+            "label": "TEST only", "asset": "BTC", "dataset_split": "TEST",
+            "promotion_eligible": True, "trade_count": 100, "return_pct": 80.0,
+            "sharpe_ratio": 3.0, "max_drawdown_pct": 4.0, "profit_factor": 3.0,
+        },
+    ]
+
+    recommendation = VirtualTraderCompetition.select_validation_strategy(entries)
+
+    assert recommendation["status"] == "SELECTED"
+    assert recommendation["paper_only"] is True
+    assert recommendation["candidate"]["competitor_id"] == "STRAT-A"
+    assert recommendation["benchmark"]["competitor_id"] == "BUY_HOLD_BTC"
+
+
+def test_validation_strategy_selector_abstains_when_no_candidate_clears_gates():
+    recommendation = VirtualTraderCompetition.select_validation_strategy([
+        {
+            "competitor_type": "BENCHMARK_BTC", "competitor_id": "BUY_HOLD_BTC",
+            "dataset_split": "VALIDATION", "return_pct": 10.0, "sharpe_ratio": 1.0,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-C",
+            "asset": "BTC", "dataset_split": "VALIDATION", "promotion_eligible": False,
+            "trade_count": 4, "return_pct": 40.0, "sharpe_ratio": 2.0,
+        },
+    ])
+
+    assert recommendation["status"] == "NO_SELECTION"
+    assert recommendation["candidate"] is None
+    assert recommendation["paper_only"] is True
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
