@@ -982,6 +982,36 @@ export function SmartMoneyView({
       {/* TAB 2: STRATEGY LAB & VIRTUAL COMPETITION */}
       {subTab === 'lab' ? (
         <div className="space-y-5">
+          {data?.strategy_recommendation && (
+            <section className="rounded-xl border border-slate-800 bg-[#111827] px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-100">Validation Strategy Screen</h2>
+                  <p className="mt-1 text-xs text-slate-400">Paper research only · TEST remains held out · no trade is placed</p>
+                </div>
+                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-mono ${
+                  data.strategy_recommendation.status === 'SELECTED'
+                    ? 'border-emerald-900/70 bg-emerald-950/30 text-emerald-300'
+                    : 'border-amber-900/70 bg-amber-950/30 text-amber-300'
+                }`}>
+                  {data.strategy_recommendation.status === 'SELECTED' ? 'PAPER CANDIDATE' : 'NO SELECTION'}
+                </span>
+              </div>
+              {data.strategy_recommendation.candidate && data.strategy_recommendation.benchmark ? (
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs font-mono tabular-nums text-slate-300">
+                  <span className="font-semibold text-slate-100">{data.strategy_recommendation.candidate.label} · {data.strategy_recommendation.candidate.asset}</span>
+                  <span>Net return {formatSignedPct(data.strategy_recommendation.candidate.return_pct, 2)} vs {formatSignedPct(data.strategy_recommendation.benchmark.return_pct, 2)} buy &amp; hold</span>
+                  <span>Sharpe {data.strategy_recommendation.candidate.sharpe_ratio.toFixed(2)} vs {data.strategy_recommendation.benchmark.sharpe_ratio.toFixed(2)}</span>
+                  <span>{data.strategy_recommendation.candidate.trade_count} validation trades</span>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-slate-300">{data.strategy_recommendation.reason}</p>
+              )}
+              {data.strategy_recommendation.candidate && (
+                <p className="mt-2 text-[11px] text-slate-500">{data.strategy_recommendation.reason}</p>
+              )}
+            </section>
+          )}
           {/* Virtual Trader Competition */}
           <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
