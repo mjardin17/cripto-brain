@@ -246,6 +246,7 @@ class SmartMoneyLearningLoop:
                   AND UPPER(o.outcome_result) IN ('YES', 'NO')
                   AND UPPER(COALESCE(o.provenance, '')) IN ('LIVE', 'PAPER', 'LIVE_PAPER')
                   AND UPPER(p.status) = 'RESOLVED'
+                  AND UPPER(COALESCE(p.dataset_split, '')) = 'VALIDATION'
                 ORDER BY o.resolved_at ASC
                 """
             ).fetchall()
