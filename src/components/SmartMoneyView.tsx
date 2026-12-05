@@ -982,6 +982,36 @@ export function SmartMoneyView({
       {/* TAB 2: STRATEGY LAB & VIRTUAL COMPETITION */}
       {subTab === 'lab' ? (
         <div className="space-y-5">
+          {data?.strategy_recommendation && (
+            <section className="rounded-xl border border-slate-800 bg-[#111827] px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-100">Validation Strategy Screen</h2>
+                  <p className="mt-1 text-xs text-slate-400">Paper research only · TEST remains held out · no trade is placed</p>
+                </div>
+                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-mono ${
+                  data.strategy_recommendation.status === 'SELECTED'
+                    ? 'border-emerald-900/70 bg-emerald-950/30 text-emerald-300'
+                    : 'border-amber-900/70 bg-amber-950/30 text-amber-300'
+                }`}>
+                  {data.strategy_recommendation.status === 'SELECTED' ? 'PAPER CANDIDATE' : 'NO SELECTION'}
+                </span>
+              </div>
+              {data.strategy_recommendation.candidate && data.strategy_recommendation.benchmark ? (
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs font-mono tabular-nums text-slate-300">
+                  <span className="font-semibold text-slate-100">{data.strategy_recommendation.candidate.label} · {data.strategy_recommendation.candidate.asset}</span>
+                  <span>Net return {formatSignedPct(data.strategy_recommendation.candidate.return_pct, 2)} vs {formatSignedPct(data.strategy_recommendation.benchmark.return_pct, 2)} buy &amp; hold</span>
+                  <span>Sharpe {data.strategy_recommendation.candidate.sharpe_ratio.toFixed(2)} vs {data.strategy_recommendation.benchmark.sharpe_ratio.toFixed(2)}</span>
+                  <span>{data.strategy_recommendation.candidate.trade_count} validation trades</span>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-slate-300">{data.strategy_recommendation.reason}</p>
+              )}
+              {data.strategy_recommendation.candidate && (
+                <p className="mt-2 text-[11px] text-slate-500">{data.strategy_recommendation.reason}</p>
+              )}
+            </section>
+          )}
           {/* Virtual Trader Competition */}
           <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
@@ -1591,6 +1621,40 @@ export function SmartMoneyView({
                   ? data.learning_summary.mean_brier_score.toFixed(4)
                   : '—'}
               </div>
+            </div>
+            <div className="px-5 py-4 border-b border-slate-800 bg-[#0E1522]/70">
+              <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-300">Probability reliability</h3>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    VALIDATION live-paper outcomes only · {data.learning_summary.calibration_metrics.sample_count} walk-forward scored
+                    {data.learning_summary.calibration_metrics.sample_count === 1 ? ' outcome' : ' outcomes'} ·{' '}
+                    {data.learning_summary.calibration_method === 'regularized_platt'
+                      ? 'calibration active'
+                      : `needs ${data.learning_summary.calibration_min_samples} outcomes and both YES/NO results`}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-4 text-xs font-mono tabular-nums">
+                  <span className="text-slate-400">Brier <b className="text-slate-100">{data.learning_summary.calibration_metrics.brier_score?.toFixed(4) ?? '—'}</b></span>
+                  <span className="text-slate-400">Log loss <b className="text-slate-100">{data.learning_summary.calibration_metrics.log_loss?.toFixed(4) ?? '—'}</b></span>
+                  <span className="text-slate-400">ECE <b className="text-slate-100">{data.learning_summary.calibration_metrics.ece?.toFixed(4) ?? '—'}</b></span>
+                </div>
+              </div>
+              {data.learning_summary.calibration_metrics.reliability_bins.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                  {data.learning_summary.calibration_metrics.reliability_bins.map((bin) => (
+                    <div key={`${bin.lower}-${bin.upper}`} className="rounded-md border border-slate-800 bg-[#111827] px-3 py-2 text-[11px]">
+                      <div className="flex justify-between gap-2 text-slate-400">
+                        <span>{Math.round(bin.lower * 100)}–{Math.round(bin.upper * 100)}% forecast</span>
+                        <span>{bin.count} sample{bin.count === 1 ? '' : 's'}</span>
+                      </div>
+                      <div className="mt-1 text-slate-200">
+                        Predicted {Math.round(bin.mean_probability * 100)}% · observed {Math.round(bin.observed_rate * 100)}%
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs font-mono tabular-nums">

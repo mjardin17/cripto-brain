@@ -48,6 +48,39 @@ def _freshness_seconds(iso_ts: str | None) -> int:
         return 9999
 
 
+def _weighted_empirical_win_rate(
+    backtests: list[dict[str, Any]],
+    *,
+    minimum_trades: int = 8,
+) -> tuple[float | None, int]:
+    """Return a trade-count-weighted win rate from valid non-TEST backtest rows.
+
+    Each backtest contributes in proportion to its evaluated trade count. Invalid,
+    non-finite, out-of-range, and zero-sample rows are ignored. The caller remains
+    responsible for excluding TEST rows before invoking this helper.
+    """
+    weighted_wins = 0.0
+    total_trades = 0
+    for row in backtests:
+        try:
+            raw_count = row.get("trade_count")
+            raw_rate = row.get("win_rate")
+            if isinstance(raw_count, bool) or isinstance(raw_rate, bool):
+                continue
+            count = int(raw_count)
+            rate = float(raw_rate)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if count <= 0 or not math.isfinite(rate) or not 0.0 <= rate <= 1.0:
+            continue
+        weighted_wins += rate * count
+        total_trades += count
+
+    if total_trades < max(1, int(minimum_trades)):
+        return None, total_trades
+    return weighted_wins / total_trades, total_trades
+
+
 class OpportunityCouncil:
     """7 independent analytical agents that challenge each other with concrete evidence (not simple averaging)."""
 
@@ -530,11 +563,13 @@ class OpportunityRadarEngine:
         matching_bt = [
             b for b in backtests if str(b.get("asset") or "").upper() == asset.upper() and str(b.get("dataset_split") or "").upper() != "TEST"
         ]
-        if matching_bt and sum(int(b.get("trade_count", 0)) for b in matching_bt) >= 8:
-            empirical_wr = statistics.mean(float(b.get("win_rate", 0.5)) for b in matching_bt)
-            # Shrink aggressively toward 0.50 prior to avoid overconfidence
+        empirical_wr, empirical_trade_count = _weighted_empirical_win_rate(matching_bt)
+        if empirical_wr is not None:
+            # Weight each backtest by its evaluated trade count; a 2-trade sample
+            # must not influence the estimate as much as a 200-trade sample.
+            # Shrink aggressively toward 0.50 prior to avoid overconfidence.
             est_prob = 0.50 + (empirical_wr - 0.50) * 0.45
-            prob_method = "shrunk_empirical_non_test_backtest_prior"
+            prob_method = "trade_weighted_shrunk_empirical_non_test_backtest_prior"
         else:
             est_prob = 0.50 + (0.04 if abs(ema_spread_pct) >= 0.5 else 0.0) + (0.03 if vol_ratio >= 1.25 else 0.0)
             prob_method = "conservative_microstructure_prior_uncalibrated"

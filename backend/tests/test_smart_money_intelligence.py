@@ -35,8 +35,16 @@ from backend.smart_money.providers import (
     NansenSmartMoneyAdapter,
     RawTraderSnapshot,
 )
-from backend.smart_money.replication import partition_candles_chronologically
+from backend.smart_money.replication import VirtualTraderCompetition, partition_candles_chronologically
 from backend.smart_money.scoring import TraderDNAAnalyzer, TraderQualityScorer
+from backend.smart_money.radar_council import _weighted_empirical_win_rate
+from backend.smart_money.decay_learning import (
+    SmartMoneyLearningLoop,
+    _apply_platt,
+    _calibration_metrics,
+    _platt_parameters,
+    _walk_forward_calibration_pairs,
+)
 
 
 def _make_sec_settings() -> SecuritySettings:
@@ -147,6 +155,172 @@ def _make_consistent_trader() -> RawTraderSnapshot:
         estimated_fields=["favorable_conditions"],
         unavailable_fields=[],
     )
+
+
+
+def test_empirical_probability_weights_backtests_by_trade_count_and_ignores_invalid_rows():
+    win_rate, sample_count = _weighted_empirical_win_rate(
+        [
+            {"trade_count": 100, "win_rate": 0.80},
+            {"trade_count": 10, "win_rate": 0.20},
+            {"trade_count": 1000, "win_rate": float("nan")},
+            {"trade_count": 1000, "win_rate": 1.20},
+            {"trade_count": 0, "win_rate": 1.00},
+            {"trade_count": "bad", "win_rate": 0.90},
+        ]
+    )
+
+    assert sample_count == 110
+    assert win_rate == pytest.approx((100 * 0.80 + 10 * 0.20) / 110)
+
+    insufficient_rate, insufficient_count = _weighted_empirical_win_rate(
+        [{"trade_count": 7, "win_rate": 0.90}]
+    )
+    assert insufficient_rate is None
+    assert insufficient_count == 7
+
+
+def test_probability_calibration_requires_sufficient_resolved_samples():
+    pairs = [(0.8, 1), (0.2, 0)] * 9
+    assert _platt_parameters(pairs) is None
+    assert _apply_platt(0.8, None) == pytest.approx(0.8)
+
+
+def test_probability_calibration_corrects_miscalibration_and_reports_reliability_metrics():
+    # Overconfident estimates with observed rates of 75% and 25%.
+    pairs = [(0.8, 1)] * 15 + [(0.8, 0)] * 5 + [(0.2, 1)] * 5 + [(0.2, 0)] * 15
+    params = _platt_parameters(pairs)
+    assert params is not None
+    assert 0.5 < _apply_platt(0.8, params) < 0.8
+    assert 0.2 < _apply_platt(0.2, params) < 0.5
+
+    metrics = _calibration_metrics(pairs)
+    assert metrics["sample_count"] == 40
+    assert metrics["brier_score"] > 0.0
+    assert metrics["log_loss"] > 0.0
+    assert metrics["ece"] > 0.0
+    assert sum(row["count"] for row in metrics["reliability_bins"]) == 40
+
+
+def test_probability_calibration_metrics_are_walk_forward_and_do_not_leak_current_outcome():
+    history = [(f"2026-01-{i:02d}", p, y) for i, (p, y) in enumerate(
+        ([(0.8, 1), (0.8, 0), (0.2, 1), (0.2, 0)] * 5), start=1
+    )]
+    current = ("2026-02-01", 0.8, 1)
+    changed_current = ("2026-02-01", 0.8, 0)
+
+    scored_yes = _walk_forward_calibration_pairs(history + [current])
+    scored_no = _walk_forward_calibration_pairs(history + [changed_current])
+
+    assert len(scored_yes) == 1
+    assert len(scored_no) == 1
+    assert scored_yes[0][0] == pytest.approx(scored_no[0][0])
+    assert scored_yes[0][1] == 1
+    assert scored_no[0][1] == 0
+
+
+def test_probability_calibration_leaves_test_forecasts_untouched_without_reading_validation_history():
+    loop = object.__new__(SmartMoneyLearningLoop)
+    loop._eligible_calibration_pairs = lambda: (_ for _ in ()).throw(AssertionError("TEST must not read calibration history"))
+    opportunity = {
+        "dataset_split": "TEST",
+        "estimated_success_prob": 0.73,
+        "prob_method": "holdout_forecast",
+    }
+
+    result = loop.calibrate_opportunity(opportunity)
+
+    assert result is opportunity
+    assert result["estimated_success_prob"] == 0.73
+    assert result["prob_method"] == "holdout_forecast"
+    assert "calibration" not in result
+
+
+def test_calibration_store_join_requires_validation_prediction_and_original_probability():
+    import json
+    from threading import RLock
+
+    import duckdb
+
+    class Store:
+        def __init__(self):
+            self._lock = RLock()
+            self._conn = duckdb.connect(":memory:")
+            self._conn.execute("CREATE TABLE smart_money_learning_records (opp_id VARCHAR, linked_prediction_id VARCHAR, brier_score DOUBLE, quarantined_from_tuning BOOLEAN, dataset_split VARCHAR)")
+            self._conn.execute("CREATE TABLE smart_money_opportunities (opp_id VARCHAR, status VARCHAR, outcome_result VARCHAR, dataset_split VARCHAR, provenance VARCHAR, resolved_at VARCHAR)")
+            self._conn.execute("CREATE TABLE predictions (prediction_id VARCHAR, predicted_prob DOUBLE, evidence_json VARCHAR, status VARCHAR, dataset_split VARCHAR)")
+
+        def add(self, suffix, *, prediction_split="VALIDATION", record_split="VALIDATION", opportunity_split="VALIDATION", evidence=None):
+            opp_id, pred_id = f"opp-{suffix}", f"pred-{suffix}"
+            self._conn.execute("INSERT INTO smart_money_learning_records VALUES (?, ?, 0.1, FALSE, ?)", [opp_id, pred_id, record_split])
+            self._conn.execute("INSERT INTO smart_money_opportunities VALUES (?, 'RESOLVED', 'YES', ?, 'PAPER', ?)", [opp_id, opportunity_split, f"2026-01-{suffix}T00:00:00+00:00"])
+            self._conn.execute("INSERT INTO predictions VALUES (?, 0.71, ?, 'RESOLVED', ?)", [pred_id, json.dumps(evidence or []), prediction_split])
+
+    store = Store()
+    store.add("01", evidence=[{"raw_probability": 0.62, "prob_method": "raw"}])
+    store.add("02", prediction_split="TEST", evidence=[{"raw_probability": 0.91, "prob_method": "raw"}])
+    store.add("03", opportunity_split="TEST", record_split="TEST", evidence=[{"raw_probability": 0.88, "prob_method": "raw"}])
+    store.add("04", evidence=[{"prob_method": "raw_platt_calibrated"}])
+
+    loop = object.__new__(SmartMoneyLearningLoop)
+    loop.store = store
+    try:
+        assert loop._eligible_calibration_samples() == [("2026-01-01T00:00:00+00:00", 0.62, 1)]
+    finally:
+        store._conn.close()
+
+
+def test_validation_strategy_selector_requires_promotion_gates_and_beats_asset_benchmark():
+    entries = [
+        {
+            "competitor_type": "BENCHMARK_BTC", "competitor_id": "BUY_HOLD_BTC",
+            "label": "Buy & Hold BTC", "dataset_split": "VALIDATION",
+            "return_pct": 12.0, "sharpe_ratio": 1.0, "max_drawdown_pct": 15.0,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-A",
+            "label": "Candidate A", "asset": "BTC", "dataset_split": "VALIDATION",
+            "promotion_eligible": True, "trade_count": 24, "return_pct": 16.0,
+            "sharpe_ratio": 1.2, "max_drawdown_pct": 10.0, "profit_factor": 1.5,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-B",
+            "label": "Higher Sharpe but lower return", "asset": "BTC", "dataset_split": "VALIDATION",
+            "promotion_eligible": True, "trade_count": 30, "return_pct": 11.0,
+            "sharpe_ratio": 1.6, "max_drawdown_pct": 9.0, "profit_factor": 1.8,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-TEST",
+            "label": "TEST only", "asset": "BTC", "dataset_split": "TEST",
+            "promotion_eligible": True, "trade_count": 100, "return_pct": 80.0,
+            "sharpe_ratio": 3.0, "max_drawdown_pct": 4.0, "profit_factor": 3.0,
+        },
+    ]
+
+    recommendation = VirtualTraderCompetition.select_validation_strategy(entries)
+
+    assert recommendation["status"] == "SELECTED"
+    assert recommendation["paper_only"] is True
+    assert recommendation["candidate"]["competitor_id"] == "STRAT-A"
+    assert recommendation["benchmark"]["competitor_id"] == "BUY_HOLD_BTC"
+
+
+def test_validation_strategy_selector_abstains_when_no_candidate_clears_gates():
+    recommendation = VirtualTraderCompetition.select_validation_strategy([
+        {
+            "competitor_type": "BENCHMARK_BTC", "competitor_id": "BUY_HOLD_BTC",
+            "dataset_split": "VALIDATION", "return_pct": 10.0, "sharpe_ratio": 1.0,
+        },
+        {
+            "competitor_type": "REPLICATED_STRATEGY", "competitor_id": "STRAT-C",
+            "asset": "BTC", "dataset_split": "VALIDATION", "promotion_eligible": False,
+            "trade_count": 4, "return_pct": 40.0, "sharpe_ratio": 2.0,
+        },
+    ])
+
+    assert recommendation["status"] == "NO_SELECTION"
+    assert recommendation["candidate"] is None
+    assert recommendation["paper_only"] is True
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
@@ -340,6 +514,12 @@ def test_phase5_and_phase6_radar_council_decay_and_test_quarantine():
         assert res_test["analyst_weights_updated"] is False
         assert res_test["analyst_weights"] == weights_after_val
         assert res_test["record"]["brier_score"] is not None
+        eligible_pairs = svc.learning_loop._eligible_calibration_pairs()
+        assert len(eligible_pairs) == 1
+        assert eligible_pairs[0][1] == 1  # the TEST NO outcome is excluded
+        calibration_summary = svc.learning_loop.summarize_learning_accuracy()
+        assert calibration_summary["calibration_metrics"]["sample_count"] == 1
+        assert calibration_summary["calibration_method"] == "identity_insufficient_samples"
 
         # 4. Strategy Decay Detection: simulate severe VALIDATION degradation vs TRAIN baseline
         strat = svc.replicate_strategies()[0]
