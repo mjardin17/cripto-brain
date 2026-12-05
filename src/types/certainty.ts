@@ -2237,6 +2237,30 @@ export interface SmartMoneyCompetitionEntry {
   evaluated_at: string;
 }
 
+export interface SmartMoneyStrategyRecommendation {
+  status: 'SELECTED' | 'NO_SELECTION';
+  dataset_split: 'VALIDATION';
+  paper_only: true;
+  reason: string;
+  candidate: {
+    competitor_id: string;
+    label: string;
+    asset: string;
+    trade_count: number;
+    return_pct: number;
+    sharpe_ratio: number;
+    max_drawdown_pct: number;
+    profit_factor: number;
+  } | null;
+  benchmark: {
+    competitor_id: string;
+    label: string;
+    return_pct: number;
+    sharpe_ratio: number;
+    max_drawdown_pct: number;
+  } | null;
+}
+
 export interface SmartMoneyCouncilVote {
   vote_id: string;
   opp_id: string;
@@ -2374,6 +2398,7 @@ export interface SmartMoneyOverviewResponse {
   strategies: SmartMoneyStrategyRecord[];
   backtests: SmartMoneyBacktestRecord[];
   competition_entries: SmartMoneyCompetitionEntry[];
+  strategy_recommendation: SmartMoneyStrategyRecommendation | null;
   opportunities: SmartMoneyOpportunityRecord[];
   decay_alerts: SmartMoneyDecayAlertRecord[];
   learning_summary: SmartMoneyLearningSummary;
