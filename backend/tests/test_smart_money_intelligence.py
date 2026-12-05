@@ -236,6 +236,40 @@ def test_probability_calibration_leaves_test_forecasts_untouched_without_reading
     assert "calibration" not in result
 
 
+def test_calibration_store_join_requires_validation_prediction_and_original_probability():
+    import json
+    from threading import RLock
+
+    import duckdb
+
+    class Store:
+        def __init__(self):
+            self._lock = RLock()
+            self._conn = duckdb.connect(":memory:")
+            self._conn.execute("CREATE TABLE smart_money_learning_records (opp_id VARCHAR, linked_prediction_id VARCHAR, brier_score DOUBLE, quarantined_from_tuning BOOLEAN, dataset_split VARCHAR)")
+            self._conn.execute("CREATE TABLE smart_money_opportunities (opp_id VARCHAR, status VARCHAR, outcome_result VARCHAR, dataset_split VARCHAR, provenance VARCHAR, resolved_at VARCHAR)")
+            self._conn.execute("CREATE TABLE predictions (prediction_id VARCHAR, predicted_prob DOUBLE, evidence_json VARCHAR, status VARCHAR, dataset_split VARCHAR)")
+
+        def add(self, suffix, *, prediction_split="VALIDATION", record_split="VALIDATION", opportunity_split="VALIDATION", evidence=None):
+            opp_id, pred_id = f"opp-{suffix}", f"pred-{suffix}"
+            self._conn.execute("INSERT INTO smart_money_learning_records VALUES (?, ?, 0.1, FALSE, ?)", [opp_id, pred_id, record_split])
+            self._conn.execute("INSERT INTO smart_money_opportunities VALUES (?, 'RESOLVED', 'YES', ?, 'PAPER', ?)", [opp_id, opportunity_split, f"2026-01-{suffix}T00:00:00+00:00"])
+            self._conn.execute("INSERT INTO predictions VALUES (?, 0.71, ?, 'RESOLVED', ?)", [pred_id, json.dumps(evidence or []), prediction_split])
+
+    store = Store()
+    store.add("01", evidence=[{"raw_probability": 0.62, "prob_method": "raw"}])
+    store.add("02", prediction_split="TEST", evidence=[{"raw_probability": 0.91, "prob_method": "raw"}])
+    store.add("03", opportunity_split="TEST", record_split="TEST", evidence=[{"raw_probability": 0.88, "prob_method": "raw"}])
+    store.add("04", evidence=[{"prob_method": "raw_platt_calibrated"}])
+
+    loop = object.__new__(SmartMoneyLearningLoop)
+    loop.store = store
+    try:
+        assert loop._eligible_calibration_samples() == [("2026-01-01T00:00:00+00:00", 0.62, 1)]
+    finally:
+        store._conn.close()
+
+
 def test_phase1_provider_capability_and_unconfigured_restrictions():
     nansen = NansenSmartMoneyAdapter(api_key="")
     arkham = ArkhamSmartMoneyAdapter(api_key="")
