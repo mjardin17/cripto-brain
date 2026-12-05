@@ -1731,4 +1731,3 @@ export function SmartMoneyView({
     </div>
   );
 }
-
