@@ -1597,7 +1597,7 @@ export function SmartMoneyView({
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-300">Probability reliability</h3>
                   <p className="text-[11px] text-slate-500 mt-1">
-                    VALIDATION live-paper outcomes only · {data.learning_summary.calibration_metrics.sample_count} eligible resolved
+                    VALIDATION live-paper outcomes only · {data.learning_summary.calibration_metrics.sample_count} walk-forward scored
                     {data.learning_summary.calibration_metrics.sample_count === 1 ? ' outcome' : ' outcomes'} ·{' '}
                     {data.learning_summary.calibration_method === 'regularized_platt'
                       ? 'calibration active'
@@ -1731,3 +1731,4 @@ export function SmartMoneyView({
     </div>
   );
 }
+
