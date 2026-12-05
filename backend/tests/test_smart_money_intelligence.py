@@ -39,6 +39,7 @@ from backend.smart_money.replication import partition_candles_chronologically
 from backend.smart_money.scoring import TraderDNAAnalyzer, TraderQualityScorer
 from backend.smart_money.radar_council import _weighted_empirical_win_rate
 from backend.smart_money.decay_learning import (
+    SmartMoneyLearningLoop,
     _apply_platt,
     _calibration_metrics,
     _platt_parameters,
@@ -216,6 +217,23 @@ def test_probability_calibration_metrics_are_walk_forward_and_do_not_leak_curren
     assert scored_yes[0][0] == pytest.approx(scored_no[0][0])
     assert scored_yes[0][1] == 1
     assert scored_no[0][1] == 0
+
+
+def test_probability_calibration_leaves_test_forecasts_untouched_without_reading_validation_history():
+    loop = object.__new__(SmartMoneyLearningLoop)
+    loop._eligible_calibration_pairs = lambda: (_ for _ in ()).throw(AssertionError("TEST must not read calibration history"))
+    opportunity = {
+        "dataset_split": "TEST",
+        "estimated_success_prob": 0.73,
+        "prob_method": "holdout_forecast",
+    }
+
+    result = loop.calibrate_opportunity(opportunity)
+
+    assert result is opportunity
+    assert result["estimated_success_prob"] == 0.73
+    assert result["prob_method"] == "holdout_forecast"
+    assert "calibration" not in result
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
