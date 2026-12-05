@@ -277,6 +277,9 @@ class SmartMoneyLearningLoop:
 
     def calibrate_opportunity(self, opp: dict[str, Any]) -> dict[str, Any]:
         """Calibrate a new forecast using resolved history only; never refits on its outcome."""
+        # Keep TEST opportunities as untouched holdouts for downstream audit scoring.
+        if str(opp.get("dataset_split") or "").upper() == "TEST":
+            return opp
         pairs = self._eligible_calibration_pairs()
         params = _platt_parameters(pairs)
         if params is None:
