@@ -42,6 +42,7 @@ from backend.smart_money.decay_learning import (
     _apply_platt,
     _calibration_metrics,
     _platt_parameters,
+    _walk_forward_calibration_pairs,
 )
 
 
@@ -198,6 +199,23 @@ def test_probability_calibration_corrects_miscalibration_and_reports_reliability
     assert metrics["log_loss"] > 0.0
     assert metrics["ece"] > 0.0
     assert sum(row["count"] for row in metrics["reliability_bins"]) == 40
+
+
+def test_probability_calibration_metrics_are_walk_forward_and_do_not_leak_current_outcome():
+    history = [(f"2026-01-{i:02d}", p, y) for i, (p, y) in enumerate(
+        ([(0.8, 1), (0.8, 0), (0.2, 1), (0.2, 0)] * 5), start=1
+    )]
+    current = ("2026-02-01", 0.8, 1)
+    changed_current = ("2026-02-01", 0.8, 0)
+
+    scored_yes = _walk_forward_calibration_pairs(history + [current])
+    scored_no = _walk_forward_calibration_pairs(history + [changed_current])
+
+    assert len(scored_yes) == 1
+    assert len(scored_no) == 1
+    assert scored_yes[0][0] == pytest.approx(scored_no[0][0])
+    assert scored_yes[0][1] == 1
+    assert scored_no[0][1] == 0
 
 
 def test_phase1_provider_capability_and_unconfigured_restrictions():
@@ -477,4 +495,3 @@ def test_smart_money_http_routes_rbac_and_csrf_guards():
         assert rep.status_code == 200
         assert rep.json()["count"] >= 4
         assert rep.json()["live_trading_enabled"] is False
-

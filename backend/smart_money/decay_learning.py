@@ -17,6 +17,7 @@ from __future__ import annotations
 import statistics
 import uuid
 import math
+import json
 from typing import Any
 
 from backend.intelligence.probability import ProbabilityIntelligenceEngine, compute_brier_score
@@ -89,6 +90,21 @@ def _calibration_metrics(pairs: list[tuple[float, int]], bins: int = 10) -> dict
         "ece": round(ece, 6),
         "reliability_bins": reliability,
     }
+
+
+def _walk_forward_calibration_pairs(
+    samples: list[tuple[str, float, int]],
+    min_samples: int = CALIBRATION_MIN_SAMPLES,
+) -> list[tuple[float, int]]:
+    """Calibrate each outcome using only earlier eligible outcomes."""
+    scored: list[tuple[float, int]] = []
+    history: list[tuple[float, int]] = []
+    for _, probability, outcome in sorted(samples, key=lambda item: item[0]):
+        params = _platt_parameters(history, min_samples=min_samples)
+        if params is not None:
+            scored.append((_apply_platt(probability, params), outcome))
+        history.append((probability, outcome))
+    return scored
 
 
 def _apply_platt(probability: float, params: tuple[float, float] | None) -> float:
@@ -212,12 +228,13 @@ class SmartMoneyLearningLoop:
             return {str(k): float(v) for k, v in saved["weights"].items()}
         return {}
 
-    def _eligible_calibration_pairs(self) -> list[tuple[float, int]]:
-        """Read only previously resolved, non-TEST VALIDATION/live-paper outcomes."""
+    def _eligible_calibration_samples(self) -> list[tuple[str, float, int]]:
+        """Read resolved VALIDATION/live-paper outcomes with their original forecast."""
         with self.store._lock:
             rows = self.store._conn.execute(
                 """
-                SELECT p.predicted_prob, CASE o.outcome_result WHEN 'YES' THEN 1 ELSE 0 END
+                SELECT p.predicted_prob, p.evidence_json, o.resolved_at,
+                       CASE o.outcome_result WHEN 'YES' THEN 1 ELSE 0 END
                 FROM smart_money_learning_records r
                 JOIN smart_money_opportunities o ON o.opp_id = r.opp_id
                 JOIN predictions p ON p.prediction_id = r.linked_prediction_id
@@ -232,7 +249,31 @@ class SmartMoneyLearningLoop:
                 ORDER BY o.resolved_at ASC
                 """
             ).fetchall()
-        return [(float(p), int(y)) for p, y in rows if math.isfinite(float(p)) and 0.0 <= float(p) <= 1.0]
+        samples: list[tuple[str, float, int]] = []
+        for predicted, evidence_json, resolved_at, outcome in rows:
+            try:
+                evidence = json.loads(evidence_json or "[]")
+                first = evidence[0] if isinstance(evidence, list) and evidence else {}
+                if not isinstance(first, dict):
+                    first = {}
+                # Forecasts calibrated by the prior implementation lack an original
+                # probability and cannot safely be used to fit another calibrator.
+                has_raw_probability = "raw_probability" in first
+                if not has_raw_probability and "platt_calibrated" in str(first.get("prob_method") or ""):
+                    continue
+                raw_probability = float(first["raw_probability"] if has_raw_probability else predicted)
+                probability = float(raw_probability)
+                timestamp = str(resolved_at or "")
+                label = int(outcome)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                continue
+            if timestamp and math.isfinite(probability) and 0.0 <= probability <= 1.0:
+                samples.append((timestamp, probability, label))
+        return samples
+
+    def _eligible_calibration_pairs(self) -> list[tuple[float, int]]:
+        """Compatibility helper returning raw probabilities for eligible rows."""
+        return [(probability, outcome) for _, probability, outcome in self._eligible_calibration_samples()]
 
     def calibrate_opportunity(self, opp: dict[str, Any]) -> dict[str, Any]:
         """Calibrate a new forecast using resolved history only; never refits on its outcome."""
@@ -242,6 +283,7 @@ class SmartMoneyLearningLoop:
             opp["prob_method"] = f"{opp['prob_method']}_calibration_insufficient_samples"
             return opp
         raw_p = float(opp["estimated_success_prob"])
+        opp["raw_estimated_success_prob"] = raw_p
         calibrated = _apply_platt(raw_p, params)
         opp["estimated_success_prob"] = round(calibrated, 4)
         opp["prob_method"] = f"{opp['prob_method']}_platt_calibrated"
@@ -267,6 +309,7 @@ class SmartMoneyLearningLoop:
                     "opp_id": opp["opp_id"],
                     "dataset_split": opp["dataset_split"],
                     "prob_method": opp["prob_method"],
+                    "raw_probability": opp.get("raw_estimated_success_prob", opp["estimated_success_prob"]),
                     "council_decision": opp["council_decision"],
                 }
             ],
@@ -420,7 +463,8 @@ class SmartMoneyLearningLoop:
 
     def summarize_learning_accuracy(self) -> dict[str, Any]:
         records = self.store.list_smart_money_learning_records(limit=200)
-        eligible_pairs = self._eligible_calibration_pairs()
+        eligible_samples = self._eligible_calibration_samples()
+        eligible_pairs = _walk_forward_calibration_pairs(eligible_samples)
         resolved = [
             r for r in records
             if r.get("brier_score") is not None
@@ -472,10 +516,9 @@ class SmartMoneyLearningLoop:
             "accuracy_pct": round((correct_cnt / len(resolved)) * 100.0, 2) if resolved else None,
             "mean_brier_score": round(statistics.mean(briers), 4) if briers else None,
             "calibration_metrics": _calibration_metrics(eligible_pairs),
-            "calibration_method": "regularized_platt" if _platt_parameters(eligible_pairs) else "identity_insufficient_samples",
+            "calibration_method": "regularized_platt" if _platt_parameters(self._eligible_calibration_pairs()) else "identity_insufficient_samples",
             "calibration_min_samples": CALIBRATION_MIN_SAMPLES,
             "avg_simulated_pnl_pct": round(statistics.mean(pnl_vals), 3) if pnl_vals else None,
             "analyst_scorecard": analyst_board,
             "analyst_weights": weights,
         }
-
