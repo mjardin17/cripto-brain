@@ -595,6 +595,76 @@ class VirtualTraderCompetition:
     def __init__(self, backtester: StrictBacktestEngine) -> None:
         self.backtester = backtester
 
+    @staticmethod
+    def select_validation_strategy(entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """Screen existing strategies for a paper candidate using VALIDATION only.
+
+        A candidate must pass the existing promotion gates and beat its asset's
+        same-window buy-and-hold benchmark on both net return and Sharpe. This is
+        a research recommendation only; TEST rows and live execution are excluded.
+        """
+        validation = [
+            entry for entry in entries
+            if str(entry.get("dataset_split") or "").upper() == "VALIDATION"
+        ]
+        benchmarks = {
+            str(entry.get("competitor_type") or "").removeprefix("BENCHMARK_").upper(): entry
+            for entry in validation
+            if str(entry.get("competitor_type") or "").upper().startswith("BENCHMARK_")
+        }
+        candidates: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        for entry in validation:
+            if str(entry.get("competitor_type") or "").upper() != "REPLICATED_STRATEGY":
+                continue
+            if not entry.get("promotion_eligible"):
+                continue
+            asset = str(entry.get("asset") or "").upper()
+            benchmark = benchmarks.get(asset)
+            if benchmark is None:
+                continue
+            try:
+                beats_both = (
+                    float(entry["return_pct"]) > float(benchmark["return_pct"])
+                    and float(entry["sharpe_ratio"]) > float(benchmark["sharpe_ratio"])
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            if beats_both:
+                candidates.append((entry, benchmark))
+
+        if not candidates:
+            return {
+                "status": "NO_SELECTION",
+                "dataset_split": "VALIDATION",
+                "paper_only": True,
+                "candidate": None,
+                "benchmark": None,
+                "reason": "No VALIDATION strategy passed the existing promotion gates and beat its asset's buy-and-hold on both net return and Sharpe.",
+            }
+
+        selected, benchmark = max(
+            candidates,
+            key=lambda pair: (float(pair[0]["sharpe_ratio"]), float(pair[0]["return_pct"])),
+        )
+        candidate_summary = {
+            key: selected[key]
+            for key in ("competitor_id", "label", "asset", "trade_count", "return_pct", "sharpe_ratio", "max_drawdown_pct", "profit_factor")
+            if key in selected
+        }
+        benchmark_summary = {
+            key: benchmark[key]
+            for key in ("competitor_id", "label", "return_pct", "sharpe_ratio", "max_drawdown_pct")
+            if key in benchmark
+        }
+        return {
+            "status": "SELECTED",
+            "dataset_split": "VALIDATION",
+            "paper_only": True,
+            "candidate": candidate_summary,
+            "benchmark": benchmark_summary,
+            "reason": "Candidate cleared the existing sample, drawdown, Sharpe, and profit-factor gates and beat its asset's buy-and-hold return and Sharpe on the same VALIDATION window.",
+        }
+
     def run_competition(
         self,
         *,
@@ -746,6 +816,7 @@ class VirtualTraderCompetition:
             "competitor_type": competitor_type,
             "competitor_id": competitor_id,
             "label": label,
+            "asset": bt["asset"],
             "dataset_snapshot_id": bt["dataset_snapshot_id"],
             "dataset_split": bt["dataset_split"],
             "starting_capital_usd": bt["starting_capital_usd"],
