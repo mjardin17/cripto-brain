@@ -294,6 +294,7 @@ class SmartMoneyIntelligenceService:
             cripto_brain_predictions=preds,
             starting_capital_usd=starting_capital_usd,
         )
+        strategy_recommendation = self.competition.select_validation_strategy(entries)
         saved_entries = [self.store.insert_smart_money_competition_entry(e) for e in entries]
 
         # Phase 6: Automatically run Strategy Decay Detection after fresh TRAIN vs VALIDATION backtests
@@ -314,6 +315,7 @@ class SmartMoneyIntelligenceService:
             },
             "backtests_count": len(all_backtests),
             "competition_entries": saved_entries,
+            "strategy_recommendation": strategy_recommendation,
             "decay_alerts_triggered": len(decay_alerts),
             "live_trading_enabled": False,
         }
@@ -398,6 +400,24 @@ class SmartMoneyIntelligenceService:
         strategies = self.store.list_smart_money_strategies(limit=50)
         backtests = self.store.list_smart_money_backtests(limit=120)
         competition = self.store.list_smart_money_competition_entries(limit=50)
+        latest_competition_id = competition[0].get("competition_id") if competition else None
+        strategy_assets = {
+            str(strategy.get("strategy_id")): str(strategy.get("asset") or "").upper()
+            for strategy in strategies
+        }
+        latest_competition_entries = [
+            {
+                **entry,
+                "asset": strategy_assets.get(str(entry.get("competitor_id") or ""), ""),
+            }
+            for entry in competition
+            if entry.get("competition_id") == latest_competition_id
+        ]
+        strategy_recommendation = (
+            self.competition.select_validation_strategy(latest_competition_entries)
+            if latest_competition_entries
+            else None
+        )
         opportunities = self.store.list_smart_money_opportunities(limit=30)
         decay_alerts = self.store.list_smart_money_decay_alerts(limit=40)
         learning_records = self.store.list_smart_money_learning_records(limit=50)
@@ -427,6 +447,7 @@ class SmartMoneyIntelligenceService:
             "strategies": strategies,
             "backtests": backtests,
             "competition_entries": competition,
+            "strategy_recommendation": strategy_recommendation,
             "opportunities": opportunities,
             "decay_alerts": decay_alerts,
             "learning_summary": learning_summary,
